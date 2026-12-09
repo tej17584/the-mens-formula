@@ -1,5 +1,6 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
 import sharp from "sharp";
 import { revalidatePath } from "next/cache";
 import { guardAdminAction } from "@/lib/admin-auth";
@@ -99,8 +100,9 @@ async function uploadImages(productId: string, files: File[], offset: number) {
         })
         .webp({ quality: 86 })
         .toBuffer();
-      const filename = `${offset + index + 1}.webp`;
-      const path = `${productId}/${filename}`;
+      // UUID keys avoid collisions on replace: upload runs before old objects
+      // are deleted, so sequential names like `1.webp` fail with upsert:false.
+      const path = `${productId}/${randomUUID()}.webp`;
       const { error: uploadError } = await supabase.storage
         .from("products")
         .upload(path, optimized, {
