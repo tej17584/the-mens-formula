@@ -294,9 +294,11 @@ export async function updateProductAction(
   if (!retained.length && !files.length) return message();
   if (retained.length + files.length > 3) return message();
 
+  // Include rows pending removal so new sort_order values do not collide with
+  // the unique (product_id, sort_order) index before those rows are deleted.
   const uploadOffset =
-    retained.length > 0
-      ? Math.max(...retained.map((image) => image.sort_order)) + 1
+    (existing ?? []).length > 0
+      ? Math.max(...(existing ?? []).map((image) => image.sort_order)) + 1
       : 0;
 
   let stagedUploads: UploadedImage[] = [];
