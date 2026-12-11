@@ -1750,7 +1750,7 @@ h3 {
 }
 .dashboard-filters input,
 .dashboard-filters select,
-.dashboard-product-form input,
+.dashboard-product-form input:not([type="checkbox"]):not([type="file"]):not([type="hidden"]),
 .dashboard-product-form select,
 .dashboard-product-form textarea,
 .dashboard-login-form input {
@@ -1998,15 +1998,6 @@ h3 {
   height: 100%;
   object-fit: contain;
   padding: 0.3rem;
-}
-.dashboard-image-preview button {
-  position: absolute;
-  inset: auto 0 0;
-  width: 100%;
-  border: 0;
-  background: color-mix(in oklch, var(--color-ink), transparent 12%);
-  color: white;
-  font-size: 0.72rem;
 }
 .dashboard-switches {
   display: flex;
@@ -2634,7 +2625,8 @@ h3 {
   opacity: 0.55;
 }
 .dashboard-inventory-table .inventory-actions-cell .dashboard-row-actions {
-  min-width: 16.5rem;
+  min-width: 0;
+  width: max-content;
 }
 
 @media (max-width: 1023px) {
@@ -3257,13 +3249,16 @@ h3 {
 }
 
 .dashboard-table-wrap {
-  overflow: visible;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
   border: var(--rule) solid var(--color-border);
   border-radius: var(--radius-md);
   box-shadow: none;
 }
 .dashboard-table {
-  min-width: 0;
+  min-width: min(74rem, 100%);
   font-size: 0.96rem;
 }
 .dashboard-table th,
@@ -3411,14 +3406,49 @@ h3 {
 }
 .dashboard-pagination-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-4);
+  gap: var(--space-3) var(--space-4);
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  margin-top: var(--space-5);
+  padding-bottom: var(--space-6);
   color: var(--color-muted);
   font-size: 0.92rem;
 }
+.dashboard-pagination-bar > p {
+  min-width: 0;
+  flex: 1 1 12rem;
+}
 .dashboard-pagination-bar .pagination {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  min-width: 0;
+  max-width: 100%;
   margin: 0;
+}
+.dashboard-pagination-bar .pagination a,
+.dashboard-pagination-bar .pagination span {
+  flex: 0 1 auto;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding-inline: var(--space-3);
+}
+.dashboard-pagination-bar .pagination-status {
+  border: 0;
+  background: transparent;
+  min-width: 0;
+  padding-inline: var(--space-2);
+  white-space: nowrap;
+}
+.dashboard-pagination-bar .pagination .is-disabled {
+  pointer-events: none;
 }
 
 .dashboard-reference-grid {
@@ -4083,12 +4113,117 @@ h3 {
 .dashboard-image-empty-slot small {
   font-size: 0.75rem;
 }
-.dashboard-image-preview button {
-  min-height: 2rem;
+.dashboard-image-tile {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.dashboard-image-tile .dashboard-image-preview {
+  width: 100%;
+  overflow: clip;
+  border: var(--rule) solid var(--color-border);
+  background: var(--color-paper-warm);
+}
+.dashboard-image-tile .dashboard-image-actions {
+  display: grid;
+  gap: 0.35rem;
+  width: 100%;
+}
+.dashboard-image-tile .dashboard-image-actions button {
+  width: 100%;
+  min-height: 1.85rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: var(--color-on-brand);
+  font-size: 0.7rem;
+  font-weight: 650;
+  cursor: pointer;
   transition: background-color var(--dur-fast) var(--ease-out);
 }
-.dashboard-image-preview button:hover {
-  background: color-mix(in oklch, var(--color-danger), var(--color-ink) 25%);
+.dashboard-image-make-main {
+  background: color-mix(in oklch, var(--color-brand-deep), var(--color-void) 28%);
+  color: var(--color-on-brand);
+}
+.dashboard-image-make-main:hover {
+  background: color-mix(in oklch, var(--color-brand), var(--color-void) 18%);
+}
+.dashboard-image-tile .dashboard-image-actions .dashboard-image-remove {
+  background: color-mix(in oklch, var(--color-danger), var(--color-void) 38%);
+  color: var(--color-on-brand);
+}
+.dashboard-image-tile .dashboard-image-actions .dashboard-image-remove:hover {
+  background: color-mix(in oklch, var(--color-danger), var(--color-void) 18%);
+  color: var(--color-on-brand);
+}
+.dashboard-price-grid {
+  display: grid;
+  gap: var(--space-3);
+  grid-column: 1 / -1;
+}
+.dashboard-price-grid label {
+  display: grid;
+  gap: var(--space-2);
+}
+.dashboard-price-grid input {
+  max-width: 11rem;
+  min-height: 2.45rem;
+}
+.dashboard-category-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dashboard-category-chips li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  border: var(--rule) solid var(--color-border);
+  border-radius: var(--radius-pill);
+  padding: 0.28rem 0.55rem 0.28rem 0.75rem;
+  color: var(--color-ink);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+.dashboard-category-chips button {
+  width: auto;
+  min-height: auto;
+  border: 0;
+  background: transparent;
+  color: var(--color-muted);
+  font-size: 1rem;
+  line-height: 1;
+  padding: 0;
+}
+.dashboard-category-chips button:hover {
+  color: var(--color-danger);
+}
+.dashboard-extra-categories select {
+  max-width: 18rem;
+}
+.dashboard-extra-categories {
+  display: grid;
+  gap: var(--space-2);
+  grid-column: 1 / -1;
+}
+.dashboard-extra-categories legend {
+  color: var(--color-muted);
+  font-size: 0.95rem;
+  font-weight: 650;
+}
+.dashboard-extra-categories small {
+  color: var(--color-muted);
+  font-size: 0.82rem;
+  font-weight: 500;
+}
+
+@media (min-width: 768px) {
+  .dashboard-price-grid {
+    grid-template-columns: repeat(3, minmax(0, 11rem));
+    justify-content: start;
+  }
 }
 
 @media (max-width: 35rem) {
@@ -4501,7 +4636,49 @@ h3 {
   padding: clamp(1.5rem, 4vw, 2.5rem) 1rem;
 }
 .dashboard-inventory-results {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
   min-height: 10rem;
+}
+.dashboard-inventory-results .dashboard-table-wrap {
+  width: 100%;
+}
+.dashboard-inventory-table {
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+}
+.dashboard-inventory-table .inventory-col-name {
+  width: auto;
+}
+.dashboard-inventory-table .inventory-col-brand {
+  width: 12%;
+}
+.dashboard-inventory-table .inventory-col-category {
+  width: 14%;
+}
+.dashboard-inventory-table .inventory-col-price {
+  width: 10%;
+}
+.dashboard-inventory-table .inventory-col-status {
+  width: 11%;
+}
+.dashboard-inventory-table .inventory-col-actions {
+  width: 8.75rem;
+}
+.dashboard-inventory-table .inventory-product-cell {
+  min-width: 0;
+}
+.dashboard-inventory-table .inventory-actions-cell {
+  width: 8.75rem;
+  white-space: nowrap;
+}
+.dashboard-inventory-table .inventory-actions-cell .dashboard-row-actions {
+  justify-content: flex-end;
+}
+.dashboard-inventory-table th:last-child {
+  text-align: right;
 }
 .dashboard-product-form {
   position: relative;

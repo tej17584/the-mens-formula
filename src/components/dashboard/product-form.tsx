@@ -9,6 +9,7 @@ import {
   useRef,
   useState,
   useTransition,
+  type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
 import { notify } from "@/lib/notify";
@@ -19,6 +20,7 @@ import {
   capDetailLines,
   MAX_DETAIL_POINTS,
 } from "@/lib/dashboard/product-form-values";
+import { MAX_EXTRA_CATEGORIES } from "@/lib/product-categories";
 import {
   createProductAction,
   updateProductAction,
@@ -29,12 +31,18 @@ import { NumericField } from "@/components/ui/numeric-input";
 import { useTranslations } from "@/i18n";
 
 type Option = { id: string; name: string };
-type ExistingImage = { id: string; image_url: string; alt_text: string | null };
+type ExistingImage = {
+  id: string;
+  image_url: string;
+  alt_text: string | null;
+  sort_order: number;
+};
 type ProductValues = {
   id: string;
   name: string;
   brand: { id: string } | null;
   category: { id: string } | null;
+  extraCategoryIds?: string[];
   description: string | null;
   short_description: string | null;
   detail_points: string[];
@@ -52,6 +60,134 @@ type ProductValues = {
 
 const initialState: DashboardActionState = {};
 const maxUploadBytes = 5 * 1024 * 1024;
+
+function ExtraCategoryPicker({
+  categories,
+  extraCategoryIds,
+  labels,
+  onChange,
+  primaryCategoryId,
+}: {
+  categories: Option[];
+  extraCategoryIds: string[];
+  labels: {
+    legend: string;
+    help: string;
+    placeholder: string;
+    full: string;
+    remove: string;
+  };
+  onChange: (ids: string[]) => void;
+  primaryCategoryId: string;
+}) {
+  const extras = extraCategoryIds
+    .filter((id) => id !== primaryCategoryId)
+    .slice(0, MAX_EXTRA_CATEGORIES);
+  const selected = extras
+    .map((id) => categories.find((category) => category.id === id))
+    .filter((category): category is Option => Boolean(category));
+  const available = categories.filter(
+    (category) =>
+      category.id !== primaryCategoryId && !extras.includes(category.id),
+  );
+  const canAdd = extras.length < MAX_EXTRA_CATEGORIES && available.length > 0;
+
+  return (
+    <fieldset className="dashboard-extra-categories">
+      <legend>{labels.legend}</legend>
+      <small>{labels.help}</small>
+      {selected.length > 0 ? (
+        <ul className="dashboard-category-chips">
+          {selected.map((category) => (
+            <li key={category.id}>
+              <span>{category.name}</span>
+              <button
+                aria-label={`${labels.remove} ${category.name}`}
+                type="button"
+                onClick={() =>
+                  onChange(extras.filter((id) => id !== category.id))
+                }
+              >
+                ×
+              </button>
+              <input type="hidden" name="extraCategoryId" value={category.id} />
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {canAdd ? (
+        <select
+          aria-label={labels.placeholder}
+          value=""
+          onChange={(event) => {
+            const nextId = event.target.value;
+            if (!nextId) return;
+            onChange(
+              [...extras, nextId].filter(
+                (id, index, list) =>
+                  id !== primaryCategoryId && list.indexOf(id) === index,
+              ).slice(0, MAX_EXTRA_CATEGORIES),
+            );
+          }}
+        >
+          <option value="">{labels.placeholder}</option>
+          {available.map((category) => (
+            <option key={category.id} value={category.id}>
+              {category.name}
+            </option>
+          ))}
+        </select>
+      ) : extras.length >= MAX_EXTRA_CATEGORIES ? (
+        <small>{labels.full}</small>
+      ) : null}
+    </fieldset>
+  );
+}
+
+function ProductImageTile({
+  canMakeMain,
+  children,
+  isPrimary,
+  labels,
+  onMakeMain,
+  onRemove,
+}: {
+  canMakeMain: boolean;
+  children: ReactNode;
+  isPrimary: boolean;
+  labels: { main: string; makeMain: string; remove: string };
+  onMakeMain: () => void;
+  onRemove: () => void;
+}) {
+  return (
+    <div className="dashboard-image-tile">
+      <div className="dashboard-image-preview">
+        {children}
+        {isPrimary ? (
+          <span className="dashboard-image-primary">{labels.main}</span>
+        ) : null}
+      </div>
+      <div className="dashboard-image-actions">
+        {!isPrimary && canMakeMain ? (
+          <button
+            className="dashboard-image-make-main"
+            type="button"
+            onClick={onMakeMain}
+          >
+            {labels.makeMain}
+          </button>
+        ) : null}
+        <button
+          className="dashboard-image-remove"
+          type="button"
+          onClick={onRemove}
+        >
+          {labels.remove}
+        </button>
+      </div>
+    </div>
+  );
+}
 
 function ProductVisibilityFields({
   initialAvailable,
@@ -130,6 +266,16 @@ export function ProductForm({
   const [files, setFiles] = useState<File[]>([]);
   const [imageError, setImageError] = useState<string>();
   const [isDraggingImages, setIsDraggingImages] = useState(false);
+  const [primaryCategoryId, setPrimaryCategoryId] = useState(
+    product?.category?.id ?? "",
+  );
+  const [extraCategoryIds, setExtraCategoryIds] = useState<string[]>(
+    (product?.extraCategoryIds ?? []).slice(0, MAX_EXTRA_CATEGORIES),
+  );
+  const [mainExistingId, setMainExistingId] = useState<string | null>(null);
+  const [mainNewIndex, setMainNewIndex] = useState<number | null>(
+    product ? null : 0,
+  );
   const syncFiles = useCallback((nextFiles: File[]) => {
     setFiles(nextFiles);
     const transfer = new DataTransfer();
@@ -169,6 +315,13 @@ export function ProductForm({
     : "new";
   const remainingImages =
     product?.images.filter((image) => !removed.includes(image.id)) ?? [];
+  const sortedRemainingImages = useMemo(
+    () =>
+      [...remainingImages].sort(
+        (first, second) => first.sort_order - second.sort_order,
+      ),
+    [remainingImages],
+  );
   const totalImages = remainingImages.length + files.length;
   const imageSlots = Math.max(0, 3 - totalImages);
   const previews = useMemo(
@@ -183,6 +336,52 @@ export function ProductForm({
   useEffect(
     () => () => previews.forEach((preview) => URL.revokeObjectURL(preview.url)),
     [previews],
+  );
+
+  useEffect(() => {
+    if (!product) {
+      setMainExistingId(null);
+      setMainNewIndex(0);
+      return;
+    }
+    const primary = [...product.images].sort(
+      (first, second) => first.sort_order - second.sort_order,
+    )[0];
+    setMainExistingId(primary?.id ?? null);
+    setMainNewIndex(null);
+  }, [product?.id, product?.images]);
+
+  const mainSelection = useMemo(() => {
+    if (
+      mainExistingId &&
+      sortedRemainingImages.some((image) => image.id === mainExistingId)
+    ) {
+      return { type: "existing" as const, id: mainExistingId };
+    }
+    if (mainNewIndex !== null && files[mainNewIndex]) {
+      return { type: "new" as const, index: mainNewIndex };
+    }
+    if (sortedRemainingImages[0]) {
+      return { type: "existing" as const, id: sortedRemainingImages[0].id };
+    }
+    if (files[0]) {
+      return { type: "new" as const, index: mainNewIndex ?? 0 };
+    }
+    return null;
+  }, [
+    files,
+    mainExistingId,
+    mainNewIndex,
+    sortedRemainingImages,
+  ]);
+
+  const imageLabels = useMemo(
+    () => ({
+      main: t("dashboard.mainImage"),
+      makeMain: t("dashboard.makeMainImage"),
+      remove: t("dashboard.remove"),
+    }),
+    [t],
   );
 
   const addImages = (selected: File[]) => {
@@ -266,7 +465,14 @@ export function ProductForm({
             <select
               name="categoryId"
               required
-              defaultValue={product?.category?.id}
+              value={primaryCategoryId}
+              onChange={(event) => {
+                const nextId = event.target.value;
+                setPrimaryCategoryId(nextId);
+                setExtraCategoryIds((current) =>
+                  current.filter((id) => id !== nextId),
+                );
+              }}
             >
               <option value="">{t("catalog.category")}</option>
               {categories.map((category) => (
@@ -276,54 +482,76 @@ export function ProductForm({
               ))}
             </select>
           </label>
+          <ExtraCategoryPicker
+            categories={categories}
+            extraCategoryIds={extraCategoryIds}
+            labels={{
+              legend: t("dashboard.extraCategories"),
+              help: t("dashboard.extraCategoriesHelp"),
+              placeholder: t("dashboard.extraCategoryPlaceholder"),
+              full: t("dashboard.extraCategoriesFull"),
+              remove: t("dashboard.removeExtraCategory"),
+            }}
+            primaryCategoryId={primaryCategoryId}
+            onChange={setExtraCategoryIds}
+          />
           <div className="dashboard-static-field">
             <span>{t("dashboard.sku")}</span>
             <strong>{product?.sku ?? t("dashboard.skuGenerated")}</strong>
             <small>{t("dashboard.skuHelp")}</small>
           </div>
-          <label>
-            <span>{t("dashboard.stock")}</span>
-            <NumericField
-              name="stock"
-              integer
-              defaultValue={product?.stock ?? ""}
-            />
-          </label>
-          <label>
-            <span>{t("dashboard.publicPrice")}</span>
-            <NumericField
-              name="consumerPrice"
-              defaultValue={product?.consumer_price ?? ""}
-            />
-          </label>
-          <label>
-            <span>{t("dashboard.distributorPrice")}</span>
-            <NumericField
-              name="distributorPrice"
-              defaultValue={product?.internal?.distributor_unit_price ?? ""}
-            />
-          </label>
-          <label>
-            <span>{t("product.threePlus")}</span>
-            <NumericField
-              name="price3Plus"
-              defaultValue={product?.price_3_plus ?? ""}
-            />
-          </label>
-          <label>
-            <span>{t("product.sixPlus")}</span>
-            <NumericField
-              name="price6Plus"
-              defaultValue={product?.price_6_plus ?? ""}
-            />
-          </label>
-          <label>
-            <span>{t("product.box")}</span>
-            <NumericField
-              name="boxPrice"
-              defaultValue={product?.box_price ?? ""}
-            />
-          </label>
+          <div className="dashboard-price-grid">
+            <label>
+              <span>{t("dashboard.stock")}</span>
+              <NumericField
+                name="stock"
+                integer
+                defaultValue={product?.stock ?? ""}
+              />
+            </label>
+            <label>
+              <span>{t("dashboard.publicPrice")}</span>
+              <NumericField
+                money
+                name="consumerPrice"
+                defaultValue={product?.consumer_price ?? ""}
+              />
+            </label>
+            <label>
+              <span>{t("dashboard.distributorPrice")}</span>
+              <NumericField
+                money
+                name="distributorPrice"
+                defaultValue={
+                  product?.internal?.distributor_unit_price ?? ""
+                }
+              />
+            </label>
+            <label>
+              <span>{t("product.threePlus")}</span>
+              <NumericField
+                money
+                name="price3Plus"
+                defaultValue={product?.price_3_plus ?? ""}
+              />
+            </label>
+            <label>
+              <span>{t("product.sixPlus")}</span>
+              <NumericField
+                money
+                name="price6Plus"
+                defaultValue={product?.price_6_plus ?? ""}
+              />
+            </label>
+            <label>
+              <span>{t("product.box")}</span>
+              <NumericField
+                money
+                name="boxPrice"
+                defaultValue={product?.box_price ?? ""}
+              />
+            </label>
+          </div>
         </div>
       </section>
       <section className="dashboard-form-section">
@@ -420,48 +648,70 @@ export function ProductForm({
           ) : null}
         </div>
         <div className="dashboard-image-list">
-          {remainingImages.map((image, index) => (
-            <div className="dashboard-image-preview" key={image.id}>
-              <Image
-                src={image.image_url}
-                alt={image.alt_text ?? ""}
-                fill
-                sizes="96px"
-                unoptimized
-              />
-              {index === 0 ? (
-                <span className="dashboard-image-primary">
-                  {t("dashboard.mainImage")}
-                </span>
-              ) : null}
-              <button
-                type="button"
-                onClick={() => setRemoved((ids) => [...ids, image.id])}
+          {sortedRemainingImages.map((image) => {
+            const isPrimary =
+              mainSelection?.type === "existing" &&
+              mainSelection.id === image.id;
+            return (
+              <ProductImageTile
+                canMakeMain={totalImages > 1}
+                isPrimary={isPrimary}
+                key={image.id}
+                labels={imageLabels}
+                onMakeMain={() => {
+                  setMainExistingId(image.id);
+                  setMainNewIndex(null);
+                }}
+                onRemove={() => {
+                  setRemoved((ids) => [...ids, image.id]);
+                  if (mainExistingId === image.id) {
+                    setMainExistingId(null);
+                  }
+                }}
               >
-                {t("dashboard.remove")}
-              </button>
-            </div>
-          ))}
-          {previews.map((preview, index) => (
-            <div className="dashboard-image-preview" key={preview.url}>
-              {/* Previews are object URLs, so native img avoids remote optimization. */}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={preview.url} alt={preview.name} />
-              {remainingImages.length === 0 && index === 0 ? (
-                <span className="dashboard-image-primary">
-                  {t("dashboard.mainImage")}
-                </span>
-              ) : null}
-              <button
-                type="button"
-                onClick={() =>
-                  syncFiles(files.filter((_, itemIndex) => itemIndex !== index))
-                }
+                <Image
+                  src={image.image_url}
+                  alt={image.alt_text ?? ""}
+                  fill
+                  sizes="96px"
+                  unoptimized
+                />
+              </ProductImageTile>
+            );
+          })}
+          {previews.map((preview, index) => {
+            const isPrimary =
+              mainSelection?.type === "new" && mainSelection.index === index;
+            return (
+              <ProductImageTile
+                canMakeMain={totalImages > 1}
+                isPrimary={isPrimary}
+                key={preview.url}
+                labels={imageLabels}
+                onMakeMain={() => {
+                  setMainNewIndex(index);
+                  setMainExistingId(null);
+                }}
+                onRemove={() => {
+                  syncFiles(
+                    files.filter((_, itemIndex) => itemIndex !== index),
+                  );
+                  if (mainNewIndex === index) {
+                    setMainNewIndex(null);
+                  } else if (
+                    mainNewIndex !== null &&
+                    mainNewIndex > index
+                  ) {
+                    setMainNewIndex(mainNewIndex - 1);
+                  }
+                }}
               >
-                {t("dashboard.remove")}
-              </button>
-            </div>
-          ))}
+                {/* Previews are object URLs, so native img avoids remote optimization. */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={preview.url} alt={preview.name} />
+              </ProductImageTile>
+            );
+          })}
           {Array.from({ length: imageSlots }, (_, index) => (
             <div className="dashboard-image-empty-slot" key={`empty-${index}`}>
               <span aria-hidden="true">+</span>
@@ -473,6 +723,16 @@ export function ProductForm({
       {removed.map((id) => (
         <input key={id} type="hidden" name="removeImageId" value={id} />
       ))}
+      {mainSelection?.type === "existing" ? (
+        <input type="hidden" name="mainImageId" value={mainSelection.id} />
+      ) : null}
+      {mainSelection?.type === "new" ? (
+        <input
+          type="hidden"
+          name="mainImageIndex"
+          value={mainSelection.index}
+        />
+      ) : null}
       <ProductVisibilityFields
         key={visibilityKey}
         initialAvailable={product?.is_available ?? true}

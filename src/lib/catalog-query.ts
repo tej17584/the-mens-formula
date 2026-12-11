@@ -24,13 +24,22 @@ export function applyCatalogQuery<
     name: string;
     category: { slug: string };
     brand: { slug: string };
+    extraCategories?: { slug: string }[];
+    extraCategorySlugs?: string[];
   },
 >(products: T[], query: CatalogQuery) {
   const search = query.q?.trim().toLowerCase();
   const category = normalizeCatalogSlug(query.category);
   const brand = normalizeCatalogSlug(query.brand);
   return products.filter((product) => {
-    if (category && product.category.slug !== category) return false;
+    if (category) {
+      const slugs = new Set([
+        product.category.slug,
+        ...(product.extraCategories ?? []).map((item) => item.slug),
+        ...(product.extraCategorySlugs ?? []),
+      ]);
+      if (!slugs.has(category)) return false;
+    }
     if (brand && product.brand.slug !== brand) return false;
     if (search && !product.name.toLowerCase().includes(search)) return false;
     return true;

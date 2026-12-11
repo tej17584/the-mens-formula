@@ -2,6 +2,11 @@ import "server-only";
 
 import { escapePostgrestSearchTerm } from "@/lib/postgrest-search";
 import { sentryErrorReport } from "@/lib/sentry";
+import {
+  countBrandUsage,
+  countCategoryUsage,
+} from "@/lib/dashboard/reference-usage";
+import { MAX_EXTRA_CATEGORIES } from "@/lib/product-categories";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export type DashboardProductFilters = {
@@ -32,7 +37,7 @@ export type DashboardProduct = {
 };
 
 const productSelect =
-  "id,slug,name,sku,stock,consumer_price,is_active,is_available,main_image_url,brand:brands(id,name,slug),category:categories(id,name,slug),internal:product_internal(distributor_unit_price)";
+  "id,slug,name,sku,stock,consumer_price,is_active,is_available,main_image_url,brand:brands(id,name,slug),category:categories!products_category_id_fkey(id,name,slug),internal:product_internal(distributor_unit_price)";
 
 export async function getDashboardStats() {
   const supabase = createAdminClient();
@@ -123,11 +128,13 @@ export async function getDashboardProductPage(
 
 export async function getDashboardReferences() {
   const supabase = createAdminClient();
-  const [brands, categories, productReferences] = await Promise.all([
-    supabase.from("brands").select("id,name,slug").order("name"),
-    supabase.from("categories").select("id,name,slug").order("sort_order"),
-    supabase.from("products").select("brand_id,category_id"),
-  ]);
+  const [brands, categories, productReferences, categoryLinks] =
+    await Promise.all([
+      supabase.from("brands").select("id,name,slug").order("name"),
+      supabase.from("categories").select("id,name,slug").order("sort_order"),
+      supabase.from("products").select("id,brand_id,category_id"),
+      supabase.from("product_categories").select("product_id,category_id"),
+    ]);
   if (brands.error) sentryErrorReport(brands.error, "DASHBOARD_QUERY - BRANDS");
   if (categories.error)
     sentryErrorReport(categories.error, "DASHBOARD_QUERY - CATEGORIES");
@@ -137,19 +144,18 @@ export async function getDashboardReferences() {
       "DASHBOARD_QUERY - REFERENCE_USAGE",
     );
   }
-
-  const brandUsage = new Map<string, number>();
-  const categoryUsage = new Map<string, number>();
-  for (const product of productReferences.data ?? []) {
-    brandUsage.set(
-      product.brand_id,
-      (brandUsage.get(product.brand_id) ?? 0) + 1,
-    );
-    categoryUsage.set(
-      product.category_id,
-      (categoryUsage.get(product.category_id) ?? 0) + 1,
+  if (categoryLinks.error) {
+    sentryErrorReport(
+      categoryLinks.error,
+      "DASHBOARD_QUERY - CATEGORY_LINKS",
     );
   }
+
+  const brandUsage = countBrandUsage(productReferences.data ?? []);
+  const categoryUsage = countCategoryUsage(
+    productReferences.data ?? [],
+    categoryLinks.data ?? [],
+  );
 
   return {
     brands: (brands.data ?? []).map((brand) => ({
@@ -201,12 +207,27 @@ export async function getDashboardProduct(id: string) {
   const { data, error } = await createAdminClient()
     .from("products")
     .select(
-      `${productSelect},description,short_description,detail_points,price_3_plus,price_6_plus,box_price,images:product_images(id,image_url,sort_order,alt_text)`,
+      `${productSelect},description,short_description,detail_points,price_3_plus,price_6_plus,box_price,images:product_images(id,image_url,sort_order,alt_text),product_categories(category_id,is_primary)`,
     )
     .eq("id", id)
     .maybeSingle();
   if (error) sentryErrorReport(error, "PRODUCTS_QUERY - DASHBOARD_DETAIL");
-  return data ?? null;
+  if (!data) return null;
+  const { product_categories, images, ...product } = data as typeof data & {
+    product_categories?: { category_id: string; is_primary: boolean }[];
+    images?: { id: string; image_url: string; sort_order: number; alt_text: string | null }[];
+  };
+  return {
+    ...product,
+    images: [...(images ?? [])].sort(
+      (first, second) => first.sort_order - second.sort_order,
+    ),
+    extraCategoryIds: (
+      product_categories
+        ?.filter((row) => !row.is_primary)
+        .map((row) => row.category_id) ?? []
+    ).slice(0, MAX_EXTRA_CATEGORIES),
+  };
 }
 
 export const CONTACT_MESSAGES_PAGE_SIZE = 20;

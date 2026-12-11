@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  extraCategoryIdsFromForm,
+  formatMoneyInput,
+  moneyOrNull,
   numberOrNull,
   parseProductFormData,
   productRowValues,
@@ -7,6 +10,9 @@ import {
 
 const brandId = "4046de1d-4e13-4efa-8fe5-e8e7ea2821f6";
 const categoryId = "fdf1781c-a659-4ef2-ae6c-9693cc478e9c";
+const extraCategoryId = "a3e3f8b1-8b4d-4ef5-a2de-2bbf6d2b0d11";
+const secondExtraCategoryId = "b4c4f9c2-9c5e-5f06-b3ef-3ccf7e3c1e22";
+const thirdExtraCategoryId = "c5d5fac3-ad6f-6027-c4f0-4ddf8f4d2f33";
 
 function form(entries: Record<string, string | undefined>) {
   const formData = new FormData();
@@ -82,6 +88,44 @@ describe("parseProductFormData", () => {
     expect(parsed.success).toBe(false);
   });
 
+  it("keeps at most two extra categories", () => {
+    const formData = form({
+      name: "Pomade",
+      brandId,
+      categoryId,
+    });
+    formData.append("extraCategoryId", extraCategoryId);
+    formData.append("extraCategoryId", secondExtraCategoryId);
+    formData.append("extraCategoryId", thirdExtraCategoryId);
+
+    const parsed = parseProductFormData(formData);
+    expect(parsed.success).toBe(true);
+    if (!parsed.success) return;
+    expect(parsed.data.extraCategoryIds).toEqual([
+      extraCategoryId,
+      secondExtraCategoryId,
+    ]);
+  });
+
+  it("collects extra categories without duplicating the primary category", () => {
+    const formData = form({
+      name: "Pomade",
+      brandId,
+      categoryId,
+    });
+    formData.append("extraCategoryId", extraCategoryId);
+    formData.append("extraCategoryId", categoryId);
+    formData.append("extraCategoryId", extraCategoryId);
+
+    const parsed = parseProductFormData(formData);
+    expect(parsed.success).toBe(true);
+    if (!parsed.success) return;
+    expect(parsed.data.extraCategoryIds).toEqual([extraCategoryId]);
+    expect(
+      extraCategoryIdsFromForm(formData, categoryId),
+    ).toEqual([extraCategoryId]);
+  });
+
   it("keeps only the first five detail lines", () => {
     const parsed = parseProductFormData(
       form({
@@ -108,5 +152,19 @@ describe("numberOrNull", () => {
     expect(numberOrNull("")).toBeNull();
     expect(numberOrNull("   ")).toBeNull();
     expect(numberOrNull("abc")).toBeNull();
+  });
+});
+
+describe("moneyOrNull", () => {
+  it("rounds monetary values to two decimals", () => {
+    expect(moneyOrNull("30.5922222")).toBe(30.59);
+    expect(moneyOrNull("60")).toBe(60);
+  });
+});
+
+describe("formatMoneyInput", () => {
+  it("formats values with two decimals for inputs", () => {
+    expect(formatMoneyInput(30.5922222)).toBe("30.59");
+    expect(formatMoneyInput("60")).toBe("60.00");
   });
 });
