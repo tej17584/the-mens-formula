@@ -86,71 +86,122 @@ export function ProductActions({
       }
     });
 
-  return (
-    <div className="dashboard-row-actions">
-      <Link
-        className="dashboard-action-button dashboard-action-edit"
-        href={editHref}
-      >
-        {t("common.edit")}
-      </Link>
-      <DropdownMenu modal>
-        <DropdownMenuTrigger
-          render={
-            <Button
-              variant="outline"
-              size="icon"
-              className="dashboard-more-trigger"
-              aria-label={t("dashboard.moreActions")}
-            >
-              <MoreHorizontal />
-            </Button>
-          }
-        />
-        <DropdownMenuContent align="end" side="bottom" className="min-w-56">
-          <DropdownMenuItem
-            onClick={() => window.open(productHref, "_blank", "noopener")}
-          >
-            {t("dashboard.viewProduct")}
-          </DropdownMenuItem>
-          <DropdownMenuItem disabled={pending} onClick={setVisibility}>
-            {isActive ? t("dashboard.hideFromWeb") : t("dashboard.showOnWeb")}
-          </DropdownMenuItem>
-          <DropdownMenuItem disabled={pending} onClick={setAvailability}>
-            {isAvailable
-              ? t("dashboard.markUnavailable")
-              : t("dashboard.markAvailable")}
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem
+  const visibilityLabel = isActive
+    ? t("dashboard.hideFromWeb")
+    : t("dashboard.showOnWeb");
+  const availabilityLabel = isAvailable
+    ? t("dashboard.markUnavailable")
+    : t("dashboard.markAvailable");
+
+  const confirmDialog = (
+    <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{t("dashboard.deleteProduct")}</AlertDialogTitle>
+          <AlertDialogDescription>
+            {t("dashboard.deleteConfirmation")}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
+          <AlertDialogAction
             variant="destructive"
             disabled={pending}
-            onClick={() => setConfirmOpen(true)}
+            onClick={remove}
           >
             {t("dashboard.deleteProduct")}
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("dashboard.deleteProduct")}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {t("dashboard.deleteConfirmation")}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
-            <AlertDialogAction
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+
+  return (
+    <>
+      <div className="dashboard-row-actions dashboard-row-actions-compact">
+        <Link
+          className="dashboard-action-button dashboard-action-edit"
+          href={editHref}
+        >
+          {t("common.edit")}
+        </Link>
+        <DropdownMenu modal>
+          <DropdownMenuTrigger
+            render={
+              <Button
+                variant="outline"
+                size="icon"
+                className="dashboard-more-trigger"
+                aria-label={t("dashboard.moreActions")}
+              >
+                <MoreHorizontal />
+              </Button>
+            }
+          />
+          <DropdownMenuContent align="end" side="bottom" className="min-w-56">
+            <DropdownMenuItem
+              onClick={() => window.open(productHref, "_blank", "noopener")}
+            >
+              {t("dashboard.viewProduct")}
+            </DropdownMenuItem>
+            <DropdownMenuItem disabled={pending} onClick={setVisibility}>
+              {visibilityLabel}
+            </DropdownMenuItem>
+            <DropdownMenuItem disabled={pending} onClick={setAvailability}>
+              {availabilityLabel}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
               variant="destructive"
               disabled={pending}
-              onClick={remove}
+              onClick={() => setConfirmOpen(true)}
             >
               {t("dashboard.deleteProduct")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </div>
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+      <div className="dashboard-row-actions dashboard-row-actions-expanded">
+        <Link
+          className="dashboard-action-button dashboard-action-edit"
+          href={editHref}
+        >
+          {t("common.edit")}
+        </Link>
+        <Link
+          className="dashboard-action-button dashboard-action-visibility"
+          href={productHref}
+          rel="noopener noreferrer"
+          target="_blank"
+        >
+          {t("dashboard.viewProduct")}
+        </Link>
+        <button
+          className="dashboard-action-button dashboard-action-visibility"
+          disabled={pending}
+          type="button"
+          onClick={setVisibility}
+        >
+          {visibilityLabel}
+        </button>
+        <button
+          className="dashboard-action-button dashboard-action-visibility"
+          disabled={pending}
+          type="button"
+          onClick={setAvailability}
+        >
+          {availabilityLabel}
+        </button>
+        <button
+          className="dashboard-action-button dashboard-action-delete"
+          disabled={pending}
+          type="button"
+          onClick={() => setConfirmOpen(true)}
+        >
+          {t("dashboard.deleteProduct")}
+        </button>
+      </div>
+      {confirmDialog}
+    </>
   );
 }
