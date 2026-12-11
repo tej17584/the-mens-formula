@@ -4141,17 +4141,19 @@ h3 {
   transition: background-color var(--dur-fast) var(--ease-out);
 }
 .dashboard-image-make-main {
-  background: color-mix(in oklch, var(--color-brand-deep), var(--color-ink) 10%);
+  background: color-mix(in oklch, var(--color-brand-deep), var(--color-void) 28%);
+  color: var(--color-on-brand);
 }
 .dashboard-image-make-main:hover {
-  background: color-mix(in oklch, var(--color-brand), var(--color-ink) 16%);
+  background: color-mix(in oklch, var(--color-brand), var(--color-void) 18%);
 }
-.dashboard-image-remove {
-  background: color-mix(in oklch, var(--color-ink), transparent 4%);
-  color: white;
+.dashboard-image-tile .dashboard-image-actions .dashboard-image-remove {
+  background: color-mix(in oklch, var(--color-danger), var(--color-void) 38%);
+  color: var(--color-on-brand);
 }
-.dashboard-image-remove:hover {
-  background: color-mix(in oklch, var(--color-danger), var(--color-ink) 22%);
+.dashboard-image-tile .dashboard-image-actions .dashboard-image-remove:hover {
+  background: color-mix(in oklch, var(--color-danger), var(--color-void) 18%);
+  color: var(--color-on-brand);
 }
 .dashboard-price-grid {
   display: grid;
