@@ -1826,8 +1826,10 @@ h3 {
   font-weight: 700;
 }
 .status-pill.active {
-  background: color-mix(in oklch, var(--color-brand), white 74%);
-  color: var(--color-brand-deep);
+  background: color-mix(in oklch, var(--color-brand), var(--color-void) 58%);
+  color: var(--color-on-brand);
+  border: var(--rule) solid
+    color-mix(in oklch, var(--color-brand), var(--color-void) 35%);
 }
 .dashboard-row-actions {
   display: grid;
@@ -2663,7 +2665,7 @@ h3 {
   .dashboard-inventory-table tbody tr {
     display: grid;
     grid-template-columns: 4.75rem minmax(0, 1fr);
-    overflow: clip;
+    overflow: visible;
     border: var(--rule) solid var(--color-border);
     border-radius: var(--radius-md);
     background: var(--color-surface);
@@ -2735,9 +2737,9 @@ h3 {
     color: var(--color-brand-deep);
   }
   .dashboard-inventory-table td.inventory-actions-cell {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    justify-content: stretch;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
     gap: var(--space-3);
     background: color-mix(
       in oklch,
@@ -2745,18 +2747,37 @@ h3 {
       var(--color-surface) 38%
     );
   }
+  .dashboard-inventory-table .inventory-status-cell .inventory-status-stack {
+    justify-content: flex-end;
+    margin-left: auto;
+  }
   .dashboard-inventory-table .inventory-actions-cell::before {
-    justify-self: start;
+    flex: 0 0 auto;
   }
   .dashboard-inventory-table .inventory-actions-cell .dashboard-row-actions {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    min-width: 0;
-  }
-  .dashboard-inventory-table .dashboard-action-button {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-3);
     width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .dashboard-inventory-table .inventory-actions-cell .dashboard-action-edit {
+    flex: 1 1 auto;
+    min-width: 0;
     min-height: 2.75rem;
-    font-size: 0.92rem;
+    padding-inline: var(--space-4);
+    font-size: 0.95rem;
+  }
+  .dashboard-inventory-table .inventory-actions-cell .dashboard-more-trigger,
+  .dashboard-inventory-table
+    .inventory-actions-cell
+    [data-slot="dropdown-menu-trigger"] {
+    flex: 0 0 2.75rem;
+    width: 2.75rem;
+    height: 2.75rem;
+    min-height: 2.75rem;
   }
 }
 
@@ -2786,7 +2807,8 @@ h3 {
     grid-column: auto;
   }
   .dashboard-inventory-table .inventory-actions-cell .dashboard-row-actions {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    max-width: 28rem;
+    margin-left: auto;
   }
 }
 
