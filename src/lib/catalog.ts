@@ -7,6 +7,7 @@ import {
   type CatalogQuery,
   normalizeCatalogSlug,
 } from "@/lib/catalog-query";
+import { MAX_EXTRA_CATEGORIES } from "@/lib/product-categories";
 import { DEFAULT_SOCIAL_URLS } from "@/lib/site-links";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { sentryErrorReport } from "@/lib/sentry";
@@ -34,6 +35,7 @@ export type CatalogProduct = {
   main_image_url: string | null;
   is_available: boolean;
   category: CatalogCategory;
+  extraCategories: CatalogCategory[];
   brand: CatalogBrand;
   images: CatalogImage[];
 };
@@ -45,10 +47,12 @@ export type SiteSettings = {
   tiktokUrl: string | null;
 };
 
+const extraCategorySelect =
+  "product_categories(is_primary,category:categories(id,name,slug))";
 const catalogSelect =
-  "id,name,slug,description,short_description,detail_points,consumer_price,price_3_plus,price_6_plus,box_price,main_image_url,is_available,category:categories(id,name,slug),brand:brands(id,name,slug),images:product_images(id,image_url,alt_text,sort_order)";
+  `id,name,slug,description,short_description,detail_points,consumer_price,price_3_plus,price_6_plus,box_price,main_image_url,is_available,category:categories!products_category_id_fkey(id,name,slug),brand:brands(id,name,slug),images:product_images(id,image_url,alt_text,sort_order),${extraCategorySelect}`;
 const catalogCardSelect =
-  "id,name,slug,consumer_price,price_3_plus,price_6_plus,box_price,main_image_url,is_available,category:categories(id,name,slug),brand:brands(id,name,slug)";
+  `id,name,slug,consumer_price,price_3_plus,price_6_plus,box_price,main_image_url,is_available,category:categories!products_category_id_fkey(id,name,slug),brand:brands(id,name,slug),${extraCategorySelect}`;
 
 function categoryName(slug: string) {
   return slug
@@ -69,6 +73,7 @@ const preview = previewProducts.map((product, index) => ({
   box_price: null,
   main_image_url: null,
   is_available: product.isAvailable,
+  extraCategories: [],
   category: {
     id: product.category,
     slug: product.category,
@@ -82,17 +87,57 @@ const preview = previewProducts.map((product, index) => ({
   images: [],
 })) satisfies CatalogProduct[];
 
-function normalizeProducts(data: CatalogProduct[] | null) {
-  return (data ?? []).map((product) => ({
-    ...product,
-    images: [...(product.images ?? [])].sort(
-      (first, second) => first.sort_order - second.sort_order,
-    ),
-    detail_points: product.detail_points ?? [],
-    main_image_url: product.main_image_url?.startsWith("/catalogo/")
-      ? null
-      : product.main_image_url,
-  }));
+type CatalogCategoryRow = {
+  is_primary: boolean;
+  category: CatalogCategory | CatalogCategory[] | null;
+};
+
+type CatalogProductRow = Omit<CatalogProduct, "extraCategories"> & {
+  extraCategories?: CatalogCategory[];
+  product_categories?: CatalogCategoryRow[];
+};
+
+function asCategory(
+  value: CatalogCategory | CatalogCategory[] | null | undefined,
+): CatalogCategory | null {
+  const item = Array.isArray(value) ? value[0] : value;
+  if (!item?.id || !item.name || !item.slug) return null;
+  return { id: item.id, name: item.name, slug: item.slug };
+}
+
+function extraCategoriesFromRow(product: CatalogProductRow) {
+  if (product.extraCategories?.length) {
+    return product.extraCategories.slice(0, MAX_EXTRA_CATEGORIES);
+  }
+  const extras: CatalogCategory[] = [];
+  const seen = new Set<string>([product.category?.id]);
+  for (const row of product.product_categories ?? []) {
+    if (row.is_primary) continue;
+    const category = asCategory(row.category);
+    if (!category || seen.has(category.id)) continue;
+    seen.add(category.id);
+    extras.push(category);
+    if (extras.length >= MAX_EXTRA_CATEGORIES) break;
+  }
+  return extras;
+}
+
+function normalizeProducts(data: CatalogProductRow[] | null) {
+  return (data ?? []).map((product) => {
+    const extraCategories = extraCategoriesFromRow(product);
+    const { product_categories: _rows, ...rest } = product;
+    return {
+      ...rest,
+      extraCategories,
+      images: [...(product.images ?? [])].sort(
+        (first, second) => first.sort_order - second.sort_order,
+      ),
+      detail_points: product.detail_points ?? [],
+      main_image_url: product.main_image_url?.startsWith("/catalogo/")
+        ? null
+        : product.main_image_url,
+    };
+  });
 }
 
 export async function getCatalogProducts() {
@@ -108,7 +153,7 @@ export async function getCatalogProducts() {
       sentryErrorReport(error, "PRODUCTS_QUERY - LIST");
       return [];
     }
-    return normalizeProducts(data as CatalogProduct[] | null);
+    return normalizeProducts(data as CatalogProductRow[] | null);
   } catch (error) {
     sentryErrorReport(error, "PRODUCTS_QUERY - LIST");
     return [];
@@ -118,7 +163,7 @@ export async function getCatalogProducts() {
 export type { CatalogQuery };
 
 function normalizeCards(data: unknown) {
-  return normalizeProducts((data ?? []) as CatalogProduct[]);
+  return normalizeProducts((data ?? []) as CatalogProductRow[]);
 }
 
 export async function getCatalogPage(query: CatalogQuery) {
@@ -135,6 +180,7 @@ export async function getCatalogPage(query: CatalogQuery) {
     const supabase = await createClient();
     let categoryId: string | undefined;
     let brandId: string | undefined;
+    let categoryLinkedProductIds: string[] = [];
     if (category) {
       const { data, error } = await supabase
         .from("categories")
@@ -144,6 +190,14 @@ export async function getCatalogPage(query: CatalogQuery) {
       if (error) throw error;
       if (!data) return { products: [], total: 0, page: 1, pageSize };
       categoryId = data.id;
+      const { data: linked, error: linkedError } = await supabase
+        .from("product_categories")
+        .select("product_id")
+        .eq("category_id", categoryId);
+      if (linkedError) throw linkedError;
+      categoryLinkedProductIds = [
+        ...new Set((linked ?? []).map((row) => row.product_id)),
+      ];
     }
     if (brand) {
       const { data, error } = await supabase
@@ -163,7 +217,14 @@ export async function getCatalogPage(query: CatalogQuery) {
       .from("products")
       .select("id", { count: "exact", head: true })
       .eq("is_active", true);
-    if (categoryId) countQuery = countQuery.eq("category_id", categoryId);
+    if (categoryId) {
+      countQuery =
+        categoryLinkedProductIds.length > 0
+          ? countQuery.or(
+              `category_id.eq.${categoryId},id.in.(${categoryLinkedProductIds.join(",")})`,
+            )
+          : countQuery.eq("category_id", categoryId);
+    }
     if (brandId) countQuery = countQuery.eq("brand_id", brandId);
     if (search) countQuery = countQuery.ilike("name", `%${search}%`);
     const { count, error: countError } = await countQuery;
@@ -176,7 +237,14 @@ export async function getCatalogPage(query: CatalogQuery) {
       .from("products")
       .select(catalogCardSelect)
       .eq("is_active", true);
-    if (categoryId) productsQuery = productsQuery.eq("category_id", categoryId);
+    if (categoryId) {
+      productsQuery =
+        categoryLinkedProductIds.length > 0
+          ? productsQuery.or(
+              `category_id.eq.${categoryId},id.in.(${categoryLinkedProductIds.join(",")})`,
+            )
+          : productsQuery.eq("category_id", categoryId);
+    }
     if (brandId) productsQuery = productsQuery.eq("brand_id", brandId);
     if (search) productsQuery = productsQuery.ilike("name", `%${search}%`);
     if (query.sort === "price-asc")
@@ -271,7 +339,7 @@ export const getCatalogProduct = cache(async (slug: string) => {
       return null;
     }
     if (!data) return null;
-    return normalizeProducts([data as CatalogProduct])[0] ?? null;
+    return normalizeProducts([data as CatalogProductRow])[0] ?? null;
   } catch (error) {
     sentryErrorReport(error, "PRODUCTS_QUERY - DETAIL");
     return null;

@@ -34,6 +34,8 @@ export default async function DashboardProductsPage({
   ]);
   const totalPages = Math.max(1, Math.ceil(result.total / result.pageSize));
   const page = Math.min(result.page, totalPages);
+  const hasPrevious = page > 1;
+  const hasNext = page < totalPages;
   const firstProduct = result.total ? (page - 1) * result.pageSize + 1 : 0;
   const inventoryListPath = dashboardProductsListPath(raw, { page });
   const hrefForPage = (number: number) =>
@@ -76,6 +78,15 @@ export default async function DashboardProductsPage({
       <NavigationLoadingRegion className="dashboard-inventory-results">
       <div className="dashboard-table-wrap">
         <table className="dashboard-table dashboard-inventory-table">
+          <colgroup>
+            <col className="inventory-col-name" />
+            <col className="inventory-col-brand" />
+            <col className="inventory-col-category" />
+            <col className="inventory-col-price" />
+            <col className="inventory-col-price" />
+            <col className="inventory-col-status" />
+            <col className="inventory-col-actions" />
+          </colgroup>
           <thead>
             <tr>
               <th>{translate("dashboard.productName")}</th>
@@ -185,23 +196,36 @@ export default async function DashboardProductsPage({
           {translate("catalog.of")} {result.total}
         </p>
         <nav className="pagination" aria-label={translate("catalog.page")}>
-          <Link
-            aria-disabled={page <= 1}
-            className={page <= 1 ? "disabled" : ""}
-            href={hrefForPage(Math.max(1, page - 1))}
-          >
-            {translate("catalog.previous")}
-          </Link>
-          <span>
+          {hasPrevious ? (
+            <Link
+              href={hrefForPage(page - 1)}
+              rel="prev"
+            >
+              {translate("catalog.previous")}
+            </Link>
+          ) : (
+            <span
+              aria-disabled="true"
+              className="disabled is-disabled"
+            >
+              {translate("catalog.previous")}
+            </span>
+          )}
+          <span className="pagination-status">
             {page} {translate("catalog.of")} {totalPages}
           </span>
-          <Link
-            aria-disabled={page >= totalPages}
-            className={page >= totalPages ? "disabled" : ""}
-            href={hrefForPage(Math.min(totalPages, page + 1))}
-          >
-            {translate("catalog.next")}
-          </Link>
+          {hasNext ? (
+            <Link href={hrefForPage(page + 1)} rel="next">
+              {translate("catalog.next")}
+            </Link>
+          ) : (
+            <span
+              aria-disabled="true"
+              className="disabled is-disabled"
+            >
+              {translate("catalog.next")}
+            </span>
+          )}
         </nav>
       </div>
       </NavigationLoadingRegion>

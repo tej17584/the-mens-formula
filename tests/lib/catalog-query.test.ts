@@ -25,6 +25,13 @@ const products = [
     brand: { slug: "level3" },
     consumer_price: 99,
   },
+  {
+    name: "Cross Category Wax",
+    category: { slug: "after-shave" },
+    extraCategorySlugs: ["productos-para-cabello"],
+    brand: { slug: "agiva" },
+    consumer_price: 45,
+  },
 ];
 
 describe("catalogSearchParam", () => {
@@ -48,13 +55,30 @@ describe("applyCatalogQuery", () => {
       }).map((item) => item.name),
     ).toEqual(["Agiva 01 Orange"]);
   });
+
+  it("matches products listed in an extra category", () => {
+    expect(
+      applyCatalogQuery(products, {
+        category: "productos-para-cabello",
+      }).map((item) => item.name),
+    ).toEqual([
+      "Agiva 01 Orange",
+      "Pomade",
+      "Cross Category Wax",
+    ]);
+  });
 });
 
 describe("sortCatalogProducts", () => {
   it("sorts by price ascending", () => {
     expect(
       sortCatalogProducts(products, "price-asc").map((item) => item.name),
-    ).toEqual(["Agiva 01 Orange", "After Shave MIDNIGHT", "Pomade"]);
+    ).toEqual([
+      "Cross Category Wax",
+      "Agiva 01 Orange",
+      "After Shave MIDNIGHT",
+      "Pomade",
+    ]);
   });
 });
 
@@ -62,7 +86,7 @@ describe("paginateCatalog", () => {
   it("keeps the requested page within range", () => {
     expect(paginateCatalog(products, 2, 8)).toMatchObject({
       page: 2,
-      total: 3,
+      total: 4,
       pageSize: 2,
     });
   });

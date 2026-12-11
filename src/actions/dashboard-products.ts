@@ -4,10 +4,12 @@ import sharp from "sharp";
 import { revalidatePath } from "next/cache";
 import { guardAdminAction } from "@/lib/admin-auth";
 import {
-  numberOrNull,
+  moneyOrNull,
+  parseMainImageSelection,
   parseProductFormData,
   productRowValues,
 } from "@/lib/dashboard/product-form-values";
+import { MAX_EXTRA_CATEGORIES } from "@/lib/product-categories";
 import { sentryErrorReport } from "@/lib/sentry";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -51,6 +53,7 @@ function storagePath(productId: string, imageUrl: string) {
 }
 
 type UploadedImage = {
+  id: string;
   product_id: string;
   image_url: string;
   alt_text: string;
@@ -115,6 +118,7 @@ async function uploadImages(productId: string, files: File[], offset: number) {
       stagedPaths.push(path);
       const { data } = supabase.storage.from("products").getPublicUrl(path);
       images.push({
+        id: "",
         product_id: productId,
         image_url: data.publicUrl,
         alt_text: file.name.slice(0, 220),
@@ -137,7 +141,12 @@ async function uploadImages(productId: string, files: File[], offset: number) {
   }
 
   if (!images.length) return [];
-  const { error } = await supabase.from("product_images").insert(images);
+  const { data: inserted, error } = await supabase
+    .from("product_images")
+    .insert(
+      images.map(({ id: _id, ...row }) => row),
+    )
+    .select("id,product_id,image_url,alt_text,sort_order");
   if (error) {
     sentryErrorReport(error, "PRODUCT_IMAGES - CREATE_RECORDS");
     if (stagedPaths.length) {
@@ -145,7 +154,125 @@ async function uploadImages(productId: string, files: File[], offset: number) {
     }
     throw new Error("IMAGE_RECORDS_FAILED");
   }
-  return images;
+  return (inserted ?? []) as UploadedImage[];
+}
+
+async function syncProductCategories(
+  productId: string,
+  primaryCategoryId: string,
+  extraCategoryIds: string[],
+) {
+  const supabase = createAdminClient();
+  const extras = extraCategoryIds
+    .filter((id) => id !== primaryCategoryId)
+    .slice(0, MAX_EXTRA_CATEGORIES);
+  const keep = new Set([primaryCategoryId, ...extras]);
+  const rows = [
+    {
+      product_id: productId,
+      category_id: primaryCategoryId,
+      is_primary: true,
+    },
+    ...extras.map((category_id) => ({
+      product_id: productId,
+      category_id,
+      is_primary: false,
+    })),
+  ];
+  // Clear the one-primary unique index before swapping which category is primary.
+  const { error: demoteError } = await supabase
+    .from("product_categories")
+    .update({ is_primary: false })
+    .eq("product_id", productId);
+  if (demoteError) {
+    sentryErrorReport(demoteError, "PRODUCT_CATEGORIES - DEMOTE");
+    throw demoteError;
+  }
+  const { error: upsertError } = await supabase
+    .from("product_categories")
+    .upsert(rows, { onConflict: "product_id,category_id" });
+  if (upsertError) {
+    sentryErrorReport(upsertError, "PRODUCT_CATEGORIES - UPSERT");
+    throw upsertError;
+  }
+  const { data: existing, error: listError } = await supabase
+    .from("product_categories")
+    .select("category_id")
+    .eq("product_id", productId);
+  if (listError) {
+    sentryErrorReport(listError, "PRODUCT_CATEGORIES - LIST");
+    throw listError;
+  }
+  const stale = (existing ?? [])
+    .map((row) => row.category_id)
+    .filter((categoryId) => !keep.has(categoryId));
+  if (!stale.length) return;
+  const { error: deleteError } = await supabase
+    .from("product_categories")
+    .delete()
+    .eq("product_id", productId)
+    .in("category_id", stale);
+  if (deleteError) {
+    sentryErrorReport(deleteError, "PRODUCT_CATEGORIES - DELETE_STALE");
+    throw deleteError;
+  }
+}
+
+async function reorderProductImages(
+  productId: string,
+  mainImageId: string | null,
+  mainImageIndex: number | null,
+  newImageIdsInUploadOrder: string[],
+) {
+  const supabase = createAdminClient();
+  const { data: rows, error } = await supabase
+    .from("product_images")
+    .select("id,sort_order")
+    .eq("product_id", productId)
+    .order("sort_order");
+  if (error) {
+    sentryErrorReport(error, "PRODUCT_IMAGES - REORDER_QUERY");
+    throw error;
+  }
+  if (!rows?.length) return;
+
+  const orderedIds = rows.map((row) => row.id);
+  let mainId: string | undefined;
+  if (mainImageId && orderedIds.includes(mainImageId)) {
+    mainId = mainImageId;
+  } else if (
+    mainImageIndex !== null &&
+    mainImageIndex >= 0 &&
+    mainImageIndex < newImageIdsInUploadOrder.length
+  ) {
+    const candidate = newImageIdsInUploadOrder[mainImageIndex];
+    if (orderedIds.includes(candidate)) mainId = candidate;
+  }
+  if (!mainId) mainId = orderedIds[0];
+  const finalOrder = [mainId, ...orderedIds.filter((id) => id !== mainId)];
+
+  for (const [index, id] of finalOrder.entries()) {
+    const { error: tempError } = await supabase
+      .from("product_images")
+      .update({ sort_order: 1000 + index })
+      .eq("id", id)
+      .eq("product_id", productId);
+    if (tempError) {
+      sentryErrorReport(tempError, "PRODUCT_IMAGES - REORDER_TEMP");
+      throw tempError;
+    }
+  }
+  for (const [index, id] of finalOrder.entries()) {
+    const { error: finalError } = await supabase
+      .from("product_images")
+      .update({ sort_order: index })
+      .eq("id", id)
+      .eq("product_id", productId);
+    if (finalError) {
+      sentryErrorReport(finalError, "PRODUCT_IMAGES - REORDER_FINAL");
+      throw finalError;
+    }
+  }
 }
 
 const productSnapshotSelect =
@@ -207,6 +334,7 @@ export async function createProductAction(
   const authError = await guardAdminAction();
   if (authError) return { error: authError };
   const parsed = parseProductFormData(formData);
+  const mainImageSelection = parseMainImageSelection(formData);
   const files = getFiles(formData);
   if (
     !parsed.success ||
@@ -234,7 +362,7 @@ export async function createProductAction(
     return message();
   }
 
-  const distributorPrice = numberOrNull(parsed.data.distributorPrice);
+  const distributorPrice = moneyOrNull(parsed.data.distributorPrice);
   if (distributorPrice !== null) {
     const { error: internalError } = await supabase
       .from("product_internal")
@@ -250,7 +378,18 @@ export async function createProductAction(
   }
 
   try {
-    await uploadImages(product.id, files, 0);
+    const uploaded = await uploadImages(product.id, files, 0);
+    await syncProductCategories(
+      product.id,
+      parsed.data.categoryId,
+      parsed.data.extraCategoryIds,
+    );
+    await reorderProductImages(
+      product.id,
+      mainImageSelection.mainImageId,
+      mainImageSelection.mainImageIndex,
+      uploaded.map((image) => image.id),
+    );
     await updateMainImage(product.id);
   } catch {
     await supabase.from("products").delete().eq("id", product.id);
@@ -269,6 +408,7 @@ export async function updateProductAction(
   const authError = await guardAdminAction();
   if (authError) return { error: authError };
   const parsed = parseProductFormData(formData);
+  const mainImageSelection = parseMainImageSelection(formData);
   const files = getFiles(formData);
   const removedIds = formData
     .getAll("removeImageId")
@@ -332,7 +472,7 @@ export async function updateProductAction(
     return message();
   }
 
-  const distributorPrice = numberOrNull(parsed.data.distributorPrice);
+  const distributorPrice = moneyOrNull(parsed.data.distributorPrice);
   const { error: internalError } = await supabase
     .from("product_internal")
     .upsert({
@@ -377,7 +517,18 @@ export async function updateProductAction(
   }
 
   try {
+    await reorderProductImages(
+      productId,
+      mainImageSelection.mainImageId,
+      mainImageSelection.mainImageIndex,
+      stagedUploads.map((image) => image.id),
+    );
     await updateMainImage(productId);
+    await syncProductCategories(
+      productId,
+      parsed.data.categoryId,
+      parsed.data.extraCategoryIds,
+    );
   } catch {
     return message();
   }

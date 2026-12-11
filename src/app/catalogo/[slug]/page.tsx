@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { ProductCard } from "@/components/product-card";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import { ProductCategoryMeta } from "@/components/product-category-meta";
 import { ProductGallery } from "@/components/product-gallery";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
@@ -78,15 +79,7 @@ export default async function ProductPage({ params }: Props) {
         <div className="product-layout">
           <ProductGallery product={product} />
           <div className="product-detail">
-            <p className="eyebrow">
-              <Link
-                className="product-brand-link"
-                href={`/catalogo?marca=${product.brand.slug}`}
-              >
-                {product.brand.name}
-              </Link>{" "}
-              · {product.category.name}
-            </p>
+            <ProductCategoryMeta className="eyebrow" product={product} />
             <h1>{product.name}</h1>
             {!product.is_available ? (
               <Badge variant="secondary">{translate("catalog.unavailable")}</Badge>

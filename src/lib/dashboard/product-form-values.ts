@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_EXTRA_CATEGORIES } from "@/lib/product-categories";
 
 const textField = z.string().trim();
 
@@ -49,18 +50,67 @@ export const productFormSchema = z.object({
 
 export type ProductFormInput = z.infer<typeof productFormSchema>;
 
+export type ParsedProductForm = ProductFormInput & {
+  extraCategoryIds: string[];
+};
+
+const uuidField = z.string().uuid();
+
+export function extraCategoryIdsFromForm(
+  formData: FormData,
+  primaryCategoryId: string,
+) {
+  const seen = new Set<string>();
+  const extras: string[] = [];
+  for (const value of formData.getAll("extraCategoryId")) {
+    if (typeof value !== "string") continue;
+    const id = value.trim();
+    if (!id || id === primaryCategoryId || seen.has(id)) continue;
+    if (!uuidField.safeParse(id).success) continue;
+    seen.add(id);
+    extras.push(id);
+    if (extras.length >= MAX_EXTRA_CATEGORIES) break;
+  }
+  return extras;
+}
+
 export function numberOrNull(value: string) {
   if (!value.trim()) return null;
   const number = Number(value);
   return Number.isFinite(number) ? number : null;
 }
 
+export function moneyOrNull(value: string) {
+  if (!value.trim()) return null;
+  const number = Number(value.trim().replace(",", "."));
+  if (!Number.isFinite(number)) return null;
+  return Math.round(number * 100) / 100;
+}
+
+export function formatMoneyInput(
+  value: string | number | null | undefined,
+) {
+  if (value === null || value === undefined || value === "") return "";
+  const number =
+    typeof value === "number"
+      ? value
+      : Number(String(value).trim().replace(",", "."));
+  if (!Number.isFinite(number)) {
+    return typeof value === "string" ? value : "";
+  }
+  return (Math.round(number * 100) / 100).toFixed(2);
+}
+
 export function parseCheckbox(formData: FormData, name: string) {
   return formData.get(name) === "on";
 }
 
-export function parseProductFormData(formData: FormData) {
-  return productFormSchema.safeParse({
+export function parseProductFormData(
+  formData: FormData,
+):
+  | { success: true; data: ParsedProductForm }
+  | { success: false; error: z.ZodError<ProductFormInput> } {
+  const parsed = productFormSchema.safeParse({
     name: formData.get("name"),
     brandId: formData.get("brandId"),
     categoryId: formData.get("categoryId"),
@@ -76,6 +126,40 @@ export function parseProductFormData(formData: FormData) {
     isAvailable: parseCheckbox(formData, "isAvailable"),
     isActive: parseCheckbox(formData, "isActive"),
   });
+  if (!parsed.success) return parsed;
+  return {
+    success: true,
+    data: {
+      ...parsed.data,
+      extraCategoryIds: extraCategoryIdsFromForm(
+        formData,
+        parsed.data.categoryId,
+      ),
+    },
+  };
+}
+
+export function parseMainImageSelection(formData: FormData) {
+  const mainImageId = formData.get("mainImageId");
+  const mainImageIndex = formData.get("mainImageIndex");
+  const parsedIndex =
+    typeof mainImageIndex === "string" && mainImageIndex.trim() !== ""
+      ? Number(mainImageIndex)
+      : null;
+  return {
+    mainImageId:
+      typeof mainImageId === "string" &&
+      mainImageId.trim() &&
+      uuidField.safeParse(mainImageId).success
+        ? mainImageId
+        : null,
+    mainImageIndex:
+      parsedIndex !== null &&
+      Number.isInteger(parsedIndex) &&
+      parsedIndex >= 0
+        ? parsedIndex
+        : null,
+  };
 }
 
 export const MAX_DETAIL_POINTS = 5;
@@ -99,11 +183,11 @@ export function productRowValues(input: ProductFormInput) {
       .filter(Boolean)
       .slice(0, MAX_DETAIL_POINTS),
     stock: numberOrNull(input.stock),
-    consumer_price: numberOrNull(input.consumerPrice),
-    price: numberOrNull(input.consumerPrice),
-    price_3_plus: numberOrNull(input.price3Plus),
-    price_6_plus: numberOrNull(input.price6Plus),
-    box_price: numberOrNull(input.boxPrice),
+    consumer_price: moneyOrNull(input.consumerPrice),
+    price: moneyOrNull(input.consumerPrice),
+    price_3_plus: moneyOrNull(input.price3Plus),
+    price_6_plus: moneyOrNull(input.price6Plus),
+    box_price: moneyOrNull(input.boxPrice),
     is_available: input.isAvailable,
     is_active: input.isActive,
   };

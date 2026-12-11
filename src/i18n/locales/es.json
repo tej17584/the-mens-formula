@@ -266,7 +266,7 @@
     "manageBrands": "Administrar marcas",
     "manageCategories": "Administrar categorías",
     "brandHelp": "Las marcas estarán disponibles al crear o editar productos.",
-    "categoryHelp": "Las categorías organizan el catálogo público y el inventario.",
+    "categoryHelp": "Las categorías organizan el catálogo. Un producto puede aparecer en hasta 3. No se puede eliminar una categoría si algún producto la usa, aunque no sea la principal.",
     "referenceName": "Nombre",
     "addBrand": "Agregar marca",
     "addCategory": "Agregar categoría",
@@ -290,6 +290,12 @@
     "productContent": "Descripción del producto",
     "imagesSection": "Imágenes del producto",
     "visibilitySection": "Disponibilidad y visibilidad",
-    "mainImage": "Principal"
+    "mainImage": "Principal",
+    "makeMainImage": "Hacer principal",
+    "extraCategories": "También mostrar en",
+    "extraCategoriesHelp": "Hasta 3 categorías en total, incluida la principal. El inventario sigue usando la categoría principal.",
+    "extraCategoryPlaceholder": "Elegir otra categoría",
+    "extraCategoriesFull": "Máximo 3 categorías.",
+    "removeExtraCategory": "Quitar categoría"
   }
 }

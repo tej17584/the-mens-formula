@@ -64,27 +64,52 @@ async function referenceAction(
   return { success: "created" };
 }
 
+async function referenceIsInUse(
+  supabase: ReturnType<typeof createAdminClient>,
+  kind: "brand" | "category",
+  id: string,
+): Promise<{ ok: true; inUse: boolean } | { ok: false; error: string }> {
+  if (kind === "brand") {
+    const { count, error } = await supabase
+      .from("products")
+      .select("id", { count: "exact", head: true })
+      .eq("brand_id", id);
+    if (error) {
+      sentryErrorReport(error, "BRAND_QUERY - PRODUCT_USAGE");
+      return { ok: false, error: translate("dashboard.referenceDeleteFailed") };
+    }
+    return { ok: true, inUse: (count ?? 0) > 0 };
+  }
+
+  const [primary, linked] = await Promise.all([
+    supabase
+      .from("products")
+      .select("id", { count: "exact", head: true })
+      .eq("category_id", id),
+    supabase
+      .from("product_categories")
+      .select("product_id", { count: "exact", head: true })
+      .eq("category_id", id),
+  ]);
+  const error = primary.error ?? linked.error;
+  if (error) {
+    sentryErrorReport(error, "CATEGORY_QUERY - PRODUCT_USAGE");
+    return { ok: false, error: translate("dashboard.referenceDeleteFailed") };
+  }
+  return {
+    ok: true,
+    inUse: (primary.count ?? 0) > 0 || (linked.count ?? 0) > 0,
+  };
+}
+
 async function deleteReference(kind: "brand" | "category", formData: FormData) {
   const id = z.string().uuid().safeParse(formData.get("id"));
   if (!id.success) return { error: translate("dashboard.referenceInvalid") };
 
   const supabase = createAdminClient();
-  const foreignKey = kind === "brand" ? "brand_id" : "category_id";
-  const { count, error: countError } = await supabase
-    .from("products")
-    .select("id", { count: "exact", head: true })
-    .eq(foreignKey, id.data);
-
-  if (countError) {
-    sentryErrorReport(
-      countError,
-      kind === "brand"
-        ? "BRAND_QUERY - PRODUCT_USAGE"
-        : "CATEGORY_QUERY - PRODUCT_USAGE",
-    );
-    return { error: translate("dashboard.referenceDeleteFailed") };
-  }
-  if ((count ?? 0) > 0) return { error: translate("dashboard.referenceInUse") };
+  const inUse = await referenceIsInUse(supabase, kind, id.data);
+  if (!inUse.ok) return { error: inUse.error };
+  if (inUse.inUse) return { error: translate("dashboard.referenceInUse") };
 
   const table = kind === "brand" ? "brands" : "categories";
   const { error } = await supabase.from(table).delete().eq("id", id.data);

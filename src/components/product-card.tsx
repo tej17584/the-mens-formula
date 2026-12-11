@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { translate } from "@/i18n";
+import { ProductCategoryMeta } from "@/components/product-category-meta";
 import type { CatalogProduct } from "@/lib/catalog";
 import { formatPrice } from "@/lib/site-config";
 
@@ -34,15 +35,7 @@ export function ProductCard({
         )}
       </Link>
       <div className="product-copy">
-        <p>
-          <Link
-            className="product-brand-link"
-            href={`/catalogo?marca=${product.brand.slug}`}
-          >
-            {product.brand.name}
-          </Link>{" "}
-          · {product.category.name}
-        </p>
+        <ProductCategoryMeta product={product} />
         <h3>
           <Link href={`/catalogo/${product.slug}`}>{product.name}</Link>
         </h3>
