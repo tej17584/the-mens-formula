@@ -3910,8 +3910,25 @@ h3 {
     font-size: 0.95rem;
   }
   .dashboard-pagination-bar {
-    align-items: start;
+    align-items: center;
     flex-direction: column;
+    text-align: center;
+  }
+  .dashboard-pagination-bar > p {
+    flex: none;
+    width: 100%;
+    text-align: center;
+  }
+  .dashboard-pagination-bar .pagination {
+    justify-content: center;
+    width: 100%;
+    flex: none;
+    gap: var(--space-3);
+  }
+  .dashboard-pagination-bar .pagination a,
+  .dashboard-pagination-bar .pagination span {
+    min-width: 5.5rem;
+    padding-inline: var(--space-4);
   }
 }
 
