@@ -4,6 +4,7 @@ import {
   catalogSearchParam,
   paginateCatalog,
   sortCatalogProducts,
+  sortRelatedProducts,
 } from "@/lib/catalog-query";
 
 const products = [
@@ -66,6 +67,45 @@ describe("applyCatalogQuery", () => {
       "Pomade",
       "Cross Category Wax",
     ]);
+  });
+
+  it("matches search text against extra category slugs", () => {
+    expect(
+      applyCatalogQuery(products, {
+        q: "productos-para-cabello",
+      }).map((item) => item.name),
+    ).toEqual(["Agiva 01 Orange", "Pomade", "Cross Category Wax"]);
+  });
+});
+
+describe("sortRelatedProducts", () => {
+  it("ranks extra-category overlap ahead of unrelated products", () => {
+    const catalog = [
+      {
+        id: "wax",
+        name: "Spider wax",
+        category: { id: "tela" },
+        extraCategories: [{ id: "cabello" }],
+        brand: { id: "level3" },
+      },
+      {
+        id: "pomade",
+        name: "Pomade",
+        category: { id: "cabello" },
+        extraCategories: [],
+        brand: { id: "level3" },
+      },
+      {
+        id: "clipper",
+        name: "Clipper",
+        category: { id: "maquinas" },
+        extraCategories: [],
+        brand: { id: "wahl" },
+      },
+    ];
+    expect(
+      sortRelatedProducts(catalog, catalog[0]).map((item) => item.id),
+    ).toEqual(["pomade", "clipper"]);
   });
 });
 

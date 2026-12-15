@@ -19,12 +19,35 @@ export function normalizeCatalogSlug(value: string | undefined) {
   return slug || undefined;
 }
 
+function catalogSearchHaystack<
+  T extends {
+    name: string;
+    category: { name?: string; slug: string };
+    extraCategories?: { name?: string; slug: string }[];
+    extraCategorySlugs?: string[];
+  },
+>(product: T) {
+  return [
+    product.name,
+    product.category.name,
+    product.category.slug,
+    ...(product.extraCategories ?? []).flatMap((item) => [
+      item.name,
+      item.slug,
+    ]),
+    ...(product.extraCategorySlugs ?? []),
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+}
+
 export function applyCatalogQuery<
   T extends {
     name: string;
-    category: { slug: string };
+    category: { name?: string; slug: string };
     brand: { slug: string };
-    extraCategories?: { slug: string }[];
+    extraCategories?: { name?: string; slug: string }[];
     extraCategorySlugs?: string[];
   },
 >(products: T[], query: CatalogQuery) {
@@ -41,9 +64,40 @@ export function applyCatalogQuery<
       if (!slugs.has(category)) return false;
     }
     if (brand && product.brand.slug !== brand) return false;
-    if (search && !product.name.toLowerCase().includes(search)) return false;
+    if (search && !catalogSearchHaystack(product).includes(search))
+      return false;
     return true;
   });
+}
+
+export function sortRelatedProducts<
+  T extends {
+    id: string;
+    name: string;
+    category: { id: string };
+    extraCategories?: { id: string }[];
+    brand: { id: string };
+  },
+>(products: T[], product: T, limit = 4) {
+  const targetIds = new Set([
+    product.category.id,
+    ...(product.extraCategories ?? []).map((item) => item.id),
+  ]);
+  const sharedCount = (candidate: T) =>
+    [candidate.category.id, ...(candidate.extraCategories ?? []).map((item) => item.id)].filter(
+      (id) => targetIds.has(id),
+    ).length;
+
+  return products
+    .filter((candidate) => candidate.id !== product.id)
+    .sort(
+      (first, second) =>
+        sharedCount(second) - sharedCount(first) ||
+        Number(second.brand.id === product.brand.id) -
+          Number(first.brand.id === product.brand.id) ||
+        first.name.localeCompare(second.name, "es"),
+    )
+    .slice(0, limit);
 }
 
 export function sortCatalogProducts<

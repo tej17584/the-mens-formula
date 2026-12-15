@@ -4,10 +4,12 @@ import {
   applyCatalogQuery,
   paginateCatalog,
   sortCatalogProducts,
+  sortRelatedProducts,
   type CatalogQuery,
   normalizeCatalogSlug,
 } from "@/lib/catalog-query";
-import { uniqueProductIds } from "@/lib/category-product-ids";
+import { escapePostgrestSearchTerm } from "@/lib/postgrest-search";
+import { uniqueProductIds, productSearchOrFilter } from "@/lib/category-product-ids";
 import { MAX_EXTRA_CATEGORIES } from "@/lib/product-categories";
 import { DEFAULT_SOCIAL_URLS } from "@/lib/site-links";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
@@ -208,10 +210,28 @@ export async function getCatalogPage(query: CatalogQuery) {
       if (!data) return { products: [], total: 0, page: 1, pageSize };
       brandId = data.id;
     }
-    const search = query.q
-      ?.trim()
-      .replaceAll("%", "\\%")
-      .replaceAll("_", "\\_");
+    const search = query.q?.trim();
+    const escapedSearch = search ? escapePostgrestSearchTerm(search) : "";
+    let searchProductIds: string[] = [];
+    if (escapedSearch) {
+      const { data: namedCategories, error: namedError } = await supabase
+        .from("categories")
+        .select("id")
+        .ilike("name", `%${escapedSearch}%`);
+      if (namedError) throw namedError;
+      const namedIds = (namedCategories ?? []).map((row) => row.id);
+      if (namedIds.length > 0) {
+        const { data: namedLinks, error: namedLinksError } = await supabase
+          .from("product_categories")
+          .select("product_id")
+          .in("category_id", namedIds);
+        if (namedLinksError) throw namedLinksError;
+        searchProductIds = uniqueProductIds(namedLinks);
+      }
+    }
+    const searchFilter = escapedSearch
+      ? productSearchOrFilter(escapedSearch, searchProductIds, ["name"])
+      : "";
     let countQuery = supabase
       .from("products")
       .select("id", { count: "exact", head: true })
@@ -223,7 +243,7 @@ export async function getCatalogPage(query: CatalogQuery) {
           : countQuery.eq("category_id", categoryId);
     }
     if (brandId) countQuery = countQuery.eq("brand_id", brandId);
-    if (search) countQuery = countQuery.ilike("name", `%${search}%`);
+    if (searchFilter) countQuery = countQuery.or(searchFilter);
     const { count, error: countError } = await countQuery;
     if (countError) throw countError;
     const total = count ?? 0;
@@ -241,7 +261,7 @@ export async function getCatalogPage(query: CatalogQuery) {
           : productsQuery.eq("category_id", categoryId);
     }
     if (brandId) productsQuery = productsQuery.eq("brand_id", brandId);
-    if (search) productsQuery = productsQuery.ilike("name", `%${search}%`);
+    if (searchFilter) productsQuery = productsQuery.or(searchFilter);
     if (query.sort === "price-asc")
       productsQuery = productsQuery.order("consumer_price", {
         ascending: true,
@@ -404,16 +424,7 @@ export function getRelatedProducts(
   product: CatalogProduct,
   limit = 4,
 ) {
-  return products
-    .filter((candidate) => candidate.id !== product.id)
-    .sort(
-      (first, second) =>
-        Number(second.category.id === product.category.id) -
-          Number(first.category.id === product.category.id) ||
-        Number(second.brand.id === product.brand.id) -
-          Number(first.brand.id === product.brand.id),
-    )
-    .slice(0, limit);
+  return sortRelatedProducts(products, product, limit);
 }
 
 export function getDiverseProducts(products: CatalogProduct[], limit = 4) {
