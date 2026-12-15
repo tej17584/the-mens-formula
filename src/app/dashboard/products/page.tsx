@@ -133,7 +133,12 @@ export default async function DashboardProductsPage({
                   className="inventory-cell"
                   data-label={translate("catalog.category")}
                 >
-                  {product.category?.name ?? "—"}
+                  {[
+                    product.category?.name,
+                    ...product.extraCategories.map((category) => category.name),
+                  ]
+                    .filter(Boolean)
+                    .join(" · ") || "—"}
                 </td>
                 <td
                   className="inventory-cell inventory-price-cell"

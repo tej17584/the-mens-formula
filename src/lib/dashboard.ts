@@ -2,6 +2,7 @@ import "server-only";
 
 import { escapePostgrestSearchTerm } from "@/lib/postgrest-search";
 import { sentryErrorReport } from "@/lib/sentry";
+import { uniqueProductIds } from "@/lib/category-product-ids";
 import {
   countBrandUsage,
   countCategoryUsage,
@@ -33,11 +34,44 @@ export type DashboardProduct = {
   main_image_url: string | null;
   brand: { id: string; name: string; slug: string } | null;
   category: { id: string; name: string; slug: string } | null;
+  extraCategories: { name: string }[];
   internal: { distributor_unit_price: number | null } | null;
 };
 
 const productSelect =
   "id,slug,name,sku,stock,consumer_price,is_active,is_available,main_image_url,brand:brands(id,name,slug),category:categories!products_category_id_fkey(id,name,slug),internal:product_internal(distributor_unit_price)";
+const productListSelect = `${productSelect},product_categories(is_primary,category:categories(name))`;
+
+type DashboardProductRow = Omit<DashboardProduct, "extraCategories"> & {
+  extraCategories?: { name: string }[];
+  product_categories?: {
+    is_primary: boolean;
+    category: { name: string } | { name: string }[] | null;
+  }[];
+};
+
+function extraCategoriesFromRow(row: DashboardProductRow) {
+  const extras: { name: string }[] = [];
+  for (const link of row.product_categories ?? []) {
+    if (link.is_primary) continue;
+    const category = Array.isArray(link.category)
+      ? link.category[0]
+      : link.category;
+    if (!category?.name) continue;
+    extras.push({ name: category.name });
+    if (extras.length >= MAX_EXTRA_CATEGORIES) break;
+  }
+  return extras;
+}
+
+function normalizeDashboardProduct(row: DashboardProductRow): DashboardProduct {
+  const { product_categories: _links, extraCategories: _extra, ...product } =
+    row;
+  return {
+    ...product,
+    extraCategories: extraCategoriesFromRow(row),
+  };
+}
 
 export async function getDashboardStats() {
   const supabase = createAdminClient();
@@ -74,18 +108,33 @@ export async function getDashboardProductPage(
     filters.minDistributor || filters.maxDistributor,
   );
   const select = hasDistributorRange
-    ? productSelect.replace(
+    ? productListSelect.replace(
         "internal:product_internal(",
         "internal:product_internal!inner(",
       )
-    : productSelect;
+    : productListSelect;
   let query = supabase
     .from("products")
     .select(select, { count: "exact" })
     .order("name", { ascending: true });
 
   if (filters.brand) query = query.eq("brand_id", filters.brand);
-  if (filters.category) query = query.eq("category_id", filters.category);
+  if (filters.category) {
+    const { data: linked, error: linkedError } = await supabase
+      .from("product_categories")
+      .select("product_id")
+      .eq("category_id", filters.category);
+    if (linkedError) {
+      sentryErrorReport(linkedError, "DASHBOARD_QUERY - CATEGORY_LINKS");
+      query = query.eq("category_id", filters.category);
+    } else {
+      const linkedIds = uniqueProductIds(linked);
+      query =
+        linkedIds.length > 0
+          ? query.in("id", linkedIds)
+          : query.eq("category_id", filters.category);
+    }
+  }
   if (filters.visible === "true") query = query.eq("is_active", true);
   if (filters.visible === "false") query = query.eq("is_active", false);
   if (filters.minPrice)
@@ -119,7 +168,7 @@ export async function getDashboardProductPage(
   }
 
   return {
-    products: (data ?? []) as unknown as DashboardProduct[],
+    products: ((data ?? []) as DashboardProductRow[]).map(normalizeDashboardProduct),
     total: count ?? 0,
     page,
     pageSize,

@@ -7,6 +7,7 @@ import {
   type CatalogQuery,
   normalizeCatalogSlug,
 } from "@/lib/catalog-query";
+import { uniqueProductIds } from "@/lib/category-product-ids";
 import { MAX_EXTRA_CATEGORIES } from "@/lib/product-categories";
 import { DEFAULT_SOCIAL_URLS } from "@/lib/site-links";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
@@ -195,9 +196,7 @@ export async function getCatalogPage(query: CatalogQuery) {
         .select("product_id")
         .eq("category_id", categoryId);
       if (linkedError) throw linkedError;
-      categoryLinkedProductIds = [
-        ...new Set((linked ?? []).map((row) => row.product_id)),
-      ];
+      categoryLinkedProductIds = uniqueProductIds(linked);
     }
     if (brand) {
       const { data, error } = await supabase
@@ -220,9 +219,7 @@ export async function getCatalogPage(query: CatalogQuery) {
     if (categoryId) {
       countQuery =
         categoryLinkedProductIds.length > 0
-          ? countQuery.or(
-              `category_id.eq.${categoryId},id.in.(${categoryLinkedProductIds.join(",")})`,
-            )
+          ? countQuery.in("id", categoryLinkedProductIds)
           : countQuery.eq("category_id", categoryId);
     }
     if (brandId) countQuery = countQuery.eq("brand_id", brandId);
@@ -240,9 +237,7 @@ export async function getCatalogPage(query: CatalogQuery) {
     if (categoryId) {
       productsQuery =
         categoryLinkedProductIds.length > 0
-          ? productsQuery.or(
-              `category_id.eq.${categoryId},id.in.(${categoryLinkedProductIds.join(",")})`,
-            )
+          ? productsQuery.in("id", categoryLinkedProductIds)
           : productsQuery.eq("category_id", categoryId);
     }
     if (brandId) productsQuery = productsQuery.eq("brand_id", brandId);
