@@ -423,6 +423,11 @@ export function ProductForm({
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
     formData.delete("images");
+    formData.delete("extraCategoryId");
+    extraCategoryIds
+      .filter((id) => id && id !== primaryCategoryId)
+      .slice(0, MAX_EXTRA_CATEGORIES)
+      .forEach((id) => formData.append("extraCategoryId", id));
     files.forEach((file) => formData.append("images", file));
     startTransition(() => {
       formAction(formData);
