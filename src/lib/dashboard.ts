@@ -198,7 +198,9 @@ export async function getDashboardProductPage(
   }
 
   return {
-    products: ((data ?? []) as DashboardProductRow[]).map(normalizeDashboardProduct),
+    products: ((data ?? []) as unknown as DashboardProductRow[]).map(
+      normalizeDashboardProduct,
+    ),
     total: count ?? 0,
     page,
     pageSize,
