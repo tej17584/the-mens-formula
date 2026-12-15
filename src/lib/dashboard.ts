@@ -2,7 +2,10 @@ import "server-only";
 
 import { escapePostgrestSearchTerm } from "@/lib/postgrest-search";
 import { sentryErrorReport } from "@/lib/sentry";
-import { uniqueProductIds } from "@/lib/category-product-ids";
+import {
+  productSearchOrFilter,
+  uniqueProductIds,
+} from "@/lib/category-product-ids";
 import {
   countBrandUsage,
   countCategoryUsage,
@@ -154,8 +157,35 @@ export async function getDashboardProductPage(
   if (filters.q?.trim()) {
     const term = filters.q.trim().replaceAll(/\s+/g, " ");
     const escaped = escapePostgrestSearchTerm(term);
+    const { data: namedCategories, error: namedError } = await supabase
+      .from("categories")
+      .select("id")
+      .ilike("name", `%${escaped}%`);
+    if (namedError) {
+      sentryErrorReport(namedError, "DASHBOARD_QUERY - CATEGORY_SEARCH");
+    }
+    const namedIds = (namedCategories ?? []).map((row) => row.id);
+    let searchProductIds: string[] = [];
+    if (namedIds.length > 0) {
+      const { data: namedLinks, error: namedLinksError } = await supabase
+        .from("product_categories")
+        .select("product_id")
+        .in("category_id", namedIds);
+      if (namedLinksError) {
+        sentryErrorReport(
+          namedLinksError,
+          "DASHBOARD_QUERY - CATEGORY_SEARCH_LINKS",
+        );
+      } else {
+        searchProductIds = uniqueProductIds(namedLinks);
+      }
+    }
     query = query.or(
-      `name.ilike.%${escaped}%,slug.ilike.%${escaped}%,sku.ilike.%${escaped}%`,
+      productSearchOrFilter(escaped, searchProductIds, [
+        "name",
+        "slug",
+        "sku",
+      ]),
     );
   }
   const { data, error, count } = await query.range(
