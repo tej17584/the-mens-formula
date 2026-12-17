@@ -132,28 +132,35 @@ function ReferencePanel({
             return (
               <li key={value.id}>
                 {isEditing ? (
-                  <form className="dashboard-reference-edit" action={formAction}>
+                  <form
+                    className="dashboard-reference-edit"
+                    action={formAction}
+                  >
                     <input name="intent" type="hidden" value="update" />
                     <input name="id" type="hidden" value={value.id} />
                     <Input
+                      autoFocus
                       defaultValue={editing.name}
                       name="name"
                       required
-                      aria-label={t("dashboard.referenceName")}
+                      aria-label={t("dashboard.editReferenceName")}
                     />
                     <div className="dashboard-reference-edit-actions">
-                      <Button disabled={pending} type="submit" size="sm">
+                      <button
+                        className="dashboard-action-button dashboard-action-edit"
+                        disabled={pending}
+                        type="submit"
+                      >
                         {t("common.save")}
-                      </Button>
-                      <Button
+                      </button>
+                      <button
+                        className="dashboard-action-button dashboard-action-visibility"
                         disabled={pending}
                         type="button"
-                        variant="outline"
-                        size="sm"
                         onClick={() => setEditing(null)}
                       >
                         {t("common.cancel")}
-                      </Button>
+                      </button>
                     </div>
                   </form>
                 ) : (
@@ -164,37 +171,39 @@ function ReferencePanel({
                     </div>
                     <div className="dashboard-reference-actions">
                       <span>
-                        {value.productCount}{" "}
-                        {t("dashboard.associatedProducts")}
+                        {value.productCount} {t("dashboard.associatedProducts")}
                       </span>
-                      <Button
-                        aria-label={`${t("common.edit")} ${value.name}`}
-                        variant="outline"
-                        size="sm"
-                        type="button"
-                        onClick={() =>
-                          setEditing({ id: value.id, name: value.name })
-                        }
-                      >
-                        {t("common.edit")}
-                      </Button>
-                      <Button
-                        aria-label={`${t("common.delete")} ${value.name}`}
-                        variant="destructive"
-                        size="sm"
-                        disabled={value.productCount > 0}
-                        title={
-                          value.productCount > 0
-                            ? t("dashboard.referenceInUse")
-                            : undefined
-                        }
-                        type="button"
-                        onClick={() =>
-                          setPendingDelete({ id: value.id, name: value.name })
-                        }
-                      >
-                        {t("common.delete")}
-                      </Button>
+                      <div className="dashboard-reference-buttons">
+                        <button
+                          aria-label={`${t("common.edit")} ${value.name}`}
+                          className="dashboard-action-button dashboard-action-edit"
+                          type="button"
+                          onClick={() =>
+                            setEditing({ id: value.id, name: value.name })
+                          }
+                        >
+                          {t("common.edit")}
+                        </button>
+                        <button
+                          aria-label={`${t("common.delete")} ${value.name}`}
+                          className="dashboard-action-button dashboard-action-delete"
+                          disabled={value.productCount > 0}
+                          title={
+                            value.productCount > 0
+                              ? t("dashboard.referenceInUse")
+                              : undefined
+                          }
+                          type="button"
+                          onClick={() =>
+                            setPendingDelete({
+                              id: value.id,
+                              name: value.name,
+                            })
+                          }
+                        >
+                          {t("common.delete")}
+                        </button>
+                      </div>
                     </div>
                   </>
                 )}
