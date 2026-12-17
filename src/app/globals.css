@@ -4448,6 +4448,25 @@ h3 {
   font-size: 0.88rem;
   line-height: 1.4;
 }
+.dashboard-reference-edit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.dashboard-reference-edit [data-slot="input"] {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.dashboard-reference-edit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
 .dashboard-reference-create {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

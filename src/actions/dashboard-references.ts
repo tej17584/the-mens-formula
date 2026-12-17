@@ -12,7 +12,7 @@ const referenceSchema = z.object({
 });
 
 export type ReferenceActionState = {
-  success?: "created" | "deleted";
+  success?: "created" | "updated" | "deleted";
   error?: string;
 };
 
@@ -35,6 +35,7 @@ async function referenceAction(
   if (authError) return { error: authError };
   const intent = formData.get("intent");
   if (intent === "delete") return deleteReference(kind, formData);
+  if (intent === "update") return updateReference(kind, formData);
 
   const parsed = referenceSchema.safeParse({ name: formData.get("name") });
   if (!parsed.success)
@@ -58,10 +59,50 @@ async function referenceAction(
     return { error: translate("dashboard.referenceCreateFailed") };
   }
 
+  revalidateReferencePaths();
+  return { success: "created" };
+}
+
+function revalidateReferencePaths() {
   revalidatePath("/dashboard/catalog");
   revalidatePath("/dashboard/products/new");
   revalidatePath("/dashboard/products");
-  return { success: "created" };
+  revalidatePath("/catalogo", "layout");
+  revalidatePath("/", "layout");
+}
+
+async function updateReference(kind: "brand" | "category", formData: FormData) {
+  const id = z.string().uuid().safeParse(formData.get("id"));
+  if (!id.success) return { error: translate("dashboard.referenceInvalid") };
+
+  const parsed = referenceSchema.safeParse({ name: formData.get("name") });
+  if (!parsed.success)
+    return { error: translate("dashboard.referenceInvalid") };
+
+  const name = parsed.data.name;
+  const slug = slugify(name);
+  if (!slug) return { error: translate("dashboard.referenceInvalid") };
+
+  const supabase = createAdminClient();
+  const table = kind === "brand" ? "brands" : "categories";
+  const { error } = await supabase
+    .from(table)
+    .update({ name, slug })
+    .eq("id", id.data);
+
+  if (error) {
+    sentryErrorReport(
+      error,
+      kind === "brand" ? "BRAND_ACTION - UPDATE" : "CATEGORY_ACTION - UPDATE",
+    );
+    if (error.code === "23505") {
+      return { error: translate("dashboard.referenceDuplicate") };
+    }
+    return { error: translate("dashboard.referenceUpdateFailed") };
+  }
+
+  revalidateReferencePaths();
+  return { success: "updated" as const };
 }
 
 async function referenceIsInUse(
@@ -126,9 +167,7 @@ async function deleteReference(kind: "brand" | "category", formData: FormData) {
     };
   }
 
-  revalidatePath("/dashboard/catalog");
-  revalidatePath("/dashboard/products/new");
-  revalidatePath("/dashboard/products");
+  revalidateReferencePaths();
   return { success: "deleted" as const };
 }
 

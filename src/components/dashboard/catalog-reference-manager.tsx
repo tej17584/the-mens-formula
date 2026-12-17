@@ -58,6 +58,10 @@ function ReferencePanel({
     id: string;
     name: string;
   } | null>(null);
+  const [editing, setEditing] = useState<{
+    id: string;
+    name: string;
+  } | null>(null);
   const [state, formAction, pending] = useActionState(action, initialState);
 
   useEffect(() => {
@@ -65,6 +69,12 @@ function ReferencePanel({
       form.current?.reset();
       notify.success(t("dashboard.referenceCreated"), {
         id: "dashboard-reference-created",
+      });
+    }
+    if (state.success === "updated") {
+      setEditing(null);
+      notify.success(t("dashboard.referenceUpdated"), {
+        id: "dashboard-reference-updated",
       });
     }
     if (state.success === "deleted") {
@@ -117,36 +127,80 @@ function ReferencePanel({
           </Alert>
         ) : null}
         <ul className="dashboard-reference-list">
-          {values.map((value) => (
-            <li key={value.id}>
-              <div className="dashboard-reference-copy">
-                <strong>{value.name}</strong>
-                <small>{value.slug}</small>
-              </div>
-              <div className="dashboard-reference-actions">
-                <span>
-                  {value.productCount} {t("dashboard.associatedProducts")}
-                </span>
-                <Button
-                  aria-label={`${t("common.delete")} ${value.name}`}
-                  variant="destructive"
-                  size="sm"
-                  disabled={value.productCount > 0}
-                  title={
-                    value.productCount > 0
-                      ? t("dashboard.referenceInUse")
-                      : undefined
-                  }
-                  type="button"
-                  onClick={() =>
-                    setPendingDelete({ id: value.id, name: value.name })
-                  }
-                >
-                  {t("common.delete")}
-                </Button>
-              </div>
-            </li>
-          ))}
+          {values.map((value) => {
+            const isEditing = editing?.id === value.id;
+            return (
+              <li key={value.id}>
+                {isEditing ? (
+                  <form className="dashboard-reference-edit" action={formAction}>
+                    <input name="intent" type="hidden" value="update" />
+                    <input name="id" type="hidden" value={value.id} />
+                    <Input
+                      defaultValue={editing.name}
+                      name="name"
+                      required
+                      aria-label={t("dashboard.referenceName")}
+                    />
+                    <div className="dashboard-reference-edit-actions">
+                      <Button disabled={pending} type="submit" size="sm">
+                        {t("common.save")}
+                      </Button>
+                      <Button
+                        disabled={pending}
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setEditing(null)}
+                      >
+                        {t("common.cancel")}
+                      </Button>
+                    </div>
+                  </form>
+                ) : (
+                  <>
+                    <div className="dashboard-reference-copy">
+                      <strong>{value.name}</strong>
+                      <small>{value.slug}</small>
+                    </div>
+                    <div className="dashboard-reference-actions">
+                      <span>
+                        {value.productCount}{" "}
+                        {t("dashboard.associatedProducts")}
+                      </span>
+                      <Button
+                        aria-label={`${t("common.edit")} ${value.name}`}
+                        variant="outline"
+                        size="sm"
+                        type="button"
+                        onClick={() =>
+                          setEditing({ id: value.id, name: value.name })
+                        }
+                      >
+                        {t("common.edit")}
+                      </Button>
+                      <Button
+                        aria-label={`${t("common.delete")} ${value.name}`}
+                        variant="destructive"
+                        size="sm"
+                        disabled={value.productCount > 0}
+                        title={
+                          value.productCount > 0
+                            ? t("dashboard.referenceInUse")
+                            : undefined
+                        }
+                        type="button"
+                        onClick={() =>
+                          setPendingDelete({ id: value.id, name: value.name })
+                        }
+                      >
+                        {t("common.delete")}
+                      </Button>
+                    </div>
+                  </>
+                )}
+              </li>
+            );
+          })}
         </ul>
       </CardContent>
       <AlertDialog
