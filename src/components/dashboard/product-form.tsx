@@ -19,6 +19,8 @@ import { withDashboardFlashStatus } from "@/lib/dashboard/products-list-query";
 import {
   capDetailLines,
   MAX_DETAIL_POINTS,
+  MAX_PRODUCT_DESCRIPTION,
+  MAX_PRODUCT_NAME,
 } from "@/lib/dashboard/product-form-values";
 import { MAX_EXTRA_CATEGORIES } from "@/lib/product-categories";
 import {
@@ -60,6 +62,62 @@ type ProductValues = {
 
 const initialState: DashboardActionState = {};
 const maxUploadBytes = 5 * 1024 * 1024;
+
+function CountedTextField({
+  name,
+  max,
+  defaultValue = "",
+  required,
+  multiline = false,
+  rows,
+  label,
+  help,
+  limitReached,
+}: {
+  name: string;
+  max: number;
+  defaultValue?: string;
+  required?: boolean;
+  multiline?: boolean;
+  rows?: number;
+  label: string;
+  help: string;
+  limitReached: string;
+}) {
+  const [value, setValue] = useState(defaultValue);
+  const atLimit = value.length >= max;
+  return (
+    <label>
+      <span>{label}</span>
+      {multiline ? (
+        <textarea
+          maxLength={max}
+          name={name}
+          onChange={(event) => setValue(event.target.value)}
+          rows={rows}
+          value={value}
+        />
+      ) : (
+        <input
+          maxLength={max}
+          name={name}
+          onChange={(event) => setValue(event.target.value)}
+          required={required}
+          value={value}
+        />
+      )}
+      <span className={`dashboard-char-count${atLimit ? "is-limit" : ""}`}>
+        {value.length} / {max}
+      </span>
+      <span className="dashboard-field-help">{help}</span>
+      {atLimit ? (
+        <Alert className="dashboard-char-alert" variant="destructive">
+          <AlertDescription>{limitReached}</AlertDescription>
+        </Alert>
+      ) : null}
+    </label>
+  );
+}
 
 function ExtraCategoryPicker({
   categories,
@@ -123,10 +181,12 @@ function ExtraCategoryPicker({
             const nextId = event.target.value;
             if (!nextId) return;
             onChange(
-              [...extras, nextId].filter(
-                (id, index, list) =>
-                  id !== primaryCategoryId && list.indexOf(id) === index,
-              ).slice(0, MAX_EXTRA_CATEGORIES),
+              [...extras, nextId]
+                .filter(
+                  (id, index, list) =>
+                    id !== primaryCategoryId && list.indexOf(id) === index,
+                )
+                .slice(0, MAX_EXTRA_CATEGORIES),
             );
           }}
         >
@@ -368,12 +428,7 @@ export function ProductForm({
       return { type: "new" as const, index: mainNewIndex ?? 0 };
     }
     return null;
-  }, [
-    files,
-    mainExistingId,
-    mainNewIndex,
-    sortedRemainingImages,
-  ]);
+  }, [files, mainExistingId, mainNewIndex, sortedRemainingImages]);
 
   const imageLabels = useMemo(
     () => ({
@@ -450,10 +505,15 @@ export function ProductForm({
           <h2>{t("dashboard.productInformation")}</h2>
         </header>
         <div className="dashboard-form-grid">
-          <label>
-            <span>{t("dashboard.productName")}</span>
-            <input name="name" required defaultValue={product?.name} />
-          </label>
+          <CountedTextField
+            defaultValue={product?.name ?? ""}
+            help={t("dashboard.nameHelp")}
+            label={t("dashboard.productName")}
+            limitReached={t("dashboard.characterLimitReached")}
+            max={MAX_PRODUCT_NAME}
+            name="name"
+            required
+          />
           <label>
             <span>{t("catalog.brand")}</span>
             <select name="brandId" required defaultValue={product?.brand?.id}>
@@ -527,9 +587,7 @@ export function ProductForm({
               <NumericField
                 money
                 name="distributorPrice"
-                defaultValue={
-                  product?.internal?.distributor_unit_price ?? ""
-                }
+                defaultValue={product?.internal?.distributor_unit_price ?? ""}
               />
             </label>
             <label>
@@ -563,28 +621,33 @@ export function ProductForm({
         <header>
           <h2>{t("dashboard.productContent")}</h2>
         </header>
-        <label>
-          <span>{t("dashboard.description")}</span>
-          <textarea
-            name="description"
-            rows={4}
-            defaultValue={product?.description ?? ""}
-          />
-        </label>
+        <CountedTextField
+          defaultValue={product?.description ?? ""}
+          help={t("dashboard.descriptionHelp")}
+          label={t("dashboard.description")}
+          limitReached={t("dashboard.characterLimitReached")}
+          max={MAX_PRODUCT_DESCRIPTION}
+          multiline
+          name="description"
+          rows={4}
+        />
         <label>
           <span>{t("dashboard.details")}</span>
           <textarea
             name="details"
             rows={MAX_DETAIL_POINTS}
             defaultValue={
-              product?.detail_points.slice(0, MAX_DETAIL_POINTS).join("\n") ?? ""
+              product?.detail_points.slice(0, MAX_DETAIL_POINTS).join("\n") ??
+              ""
             }
             onChange={(event) => {
               const next = capDetailLines(event.target.value);
               if (next !== event.target.value) event.target.value = next;
             }}
           />
-          <span className="dashboard-field-help">{t("dashboard.detailsHelp")}</span>
+          <span className="dashboard-field-help">
+            {t("dashboard.detailsHelp")}
+          </span>
         </label>
       </section>
       <section className="dashboard-form-section">
@@ -703,10 +766,7 @@ export function ProductForm({
                   );
                   if (mainNewIndex === index) {
                     setMainNewIndex(null);
-                  } else if (
-                    mainNewIndex !== null &&
-                    mainNewIndex > index
-                  ) {
+                  } else if (mainNewIndex !== null && mainNewIndex > index) {
                     setMainNewIndex(mainNewIndex - 1);
                   }
                 }}

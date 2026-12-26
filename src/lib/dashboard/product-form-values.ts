@@ -31,11 +31,14 @@ const optionalStockField = z
     message: "Ingresa un número entero válido para el inventario.",
   });
 
+export const MAX_PRODUCT_NAME = 80;
+export const MAX_PRODUCT_DESCRIPTION = 400;
+
 export const productFormSchema = z.object({
-  name: textField.min(2).max(160),
+  name: textField.min(2).max(MAX_PRODUCT_NAME),
   brandId: z.string().uuid(),
   categoryId: z.string().uuid(),
-  description: textField.max(5000),
+  description: textField.max(MAX_PRODUCT_DESCRIPTION),
   shortDescription: textField.max(280),
   details: textField.max(5000),
   stock: optionalStockField,
@@ -87,9 +90,7 @@ export function moneyOrNull(value: string) {
   return Math.round(number * 100) / 100;
 }
 
-export function formatMoneyInput(
-  value: string | number | null | undefined,
-) {
+export function formatMoneyInput(value: string | number | null | undefined) {
   if (value === null || value === undefined || value === "") return "";
   const number =
     typeof value === "number"
@@ -154,9 +155,7 @@ export function parseMainImageSelection(formData: FormData) {
         ? mainImageId
         : null,
     mainImageIndex:
-      parsedIndex !== null &&
-      Number.isInteger(parsedIndex) &&
-      parsedIndex >= 0
+      parsedIndex !== null && Number.isInteger(parsedIndex) && parsedIndex >= 0
         ? parsedIndex
         : null,
   };

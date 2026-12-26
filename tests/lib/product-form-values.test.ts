@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   extraCategoryIdsFromForm,
   formatMoneyInput,
+  MAX_PRODUCT_DESCRIPTION,
+  MAX_PRODUCT_NAME,
   moneyOrNull,
   numberOrNull,
   parseProductFormData,
@@ -76,6 +78,50 @@ describe("parseProductFormData", () => {
     expect(row.detail_points).toEqual(["Line one", "Line two"]);
   });
 
+  it("accepts names up to the catalog maximum without trimming existing titles", () => {
+    expect(
+      parseProductFormData(
+        form({
+          name: "H".repeat(57),
+          brandId,
+          categoryId,
+        }),
+      ).success,
+    ).toBe(true);
+    expect(
+      parseProductFormData(
+        form({
+          name: "H".repeat(MAX_PRODUCT_NAME),
+          brandId,
+          categoryId,
+          description: "D".repeat(MAX_PRODUCT_DESCRIPTION),
+        }),
+      ).success,
+    ).toBe(true);
+  });
+
+  it("rejects names and descriptions over the admin limits", () => {
+    expect(
+      parseProductFormData(
+        form({
+          name: "H".repeat(MAX_PRODUCT_NAME + 1),
+          brandId,
+          categoryId,
+        }),
+      ).success,
+    ).toBe(false);
+    expect(
+      parseProductFormData(
+        form({
+          name: "Pomade",
+          brandId,
+          categoryId,
+          description: "D".repeat(MAX_PRODUCT_DESCRIPTION + 1),
+        }),
+      ).success,
+    ).toBe(false);
+  });
+
   it("rejects invalid price values", () => {
     const parsed = parseProductFormData(
       form({
@@ -121,9 +167,9 @@ describe("parseProductFormData", () => {
     expect(parsed.success).toBe(true);
     if (!parsed.success) return;
     expect(parsed.data.extraCategoryIds).toEqual([extraCategoryId]);
-    expect(
-      extraCategoryIdsFromForm(formData, categoryId),
-    ).toEqual([extraCategoryId]);
+    expect(extraCategoryIdsFromForm(formData, categoryId)).toEqual([
+      extraCategoryId,
+    ]);
   });
 
   it("keeps only the first five detail lines", () => {
