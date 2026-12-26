@@ -394,7 +394,24 @@ h3 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: stretch;
-  gap: var(--space-4);
+  column-gap: var(--space-4);
+  row-gap: 0;
+}
+.product-grid > .product-card {
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-row: span 6;
+  height: auto;
+  margin-bottom: var(--space-4);
+}
+.product-grid > .product-card > .product-media {
+  grid-row: 1;
+}
+.product-grid > .product-card > .product-copy {
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-row: 2 / span 5;
+  margin-top: 0;
 }
 .product-card {
   display: flex;
@@ -469,6 +486,23 @@ h3 {
 .product-copy .product-view {
   align-self: start;
   font-size: 0.98rem;
+}
+@supports not (grid-template-rows: subgrid) {
+  .product-grid {
+    row-gap: var(--space-4);
+  }
+  .product-grid > .product-card {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    margin-bottom: 0;
+  }
+  .product-grid > .product-card > .product-copy {
+    display: grid;
+    flex: 1;
+    grid-template-rows: auto 1fr auto auto auto;
+    grid-row: auto;
+  }
 }
 
 .catalog-page {
@@ -810,7 +844,10 @@ h3 {
   }
   .product-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--space-5);
+    column-gap: var(--space-5);
+  }
+  .product-grid > .product-card {
+    margin-bottom: var(--space-5);
   }
   .footer-grid {
     grid-template-columns: minmax(0, 1fr) auto;
@@ -1542,7 +1579,7 @@ h3 {
   }
   .catalog-results .product-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--space-5);
+    column-gap: var(--space-5);
   }
   .product-card:hover {
     border-color: color-mix(
@@ -1991,6 +2028,7 @@ h3 {
   border-top: 0.24rem solid var(--color-brand);
 }
 .dashboard-product-form > label,
+.dashboard-form-section > label,
 .dashboard-form-grid > label,
 .dashboard-login-form label {
   display: grid;
@@ -4062,7 +4100,8 @@ h3 {
   color: var(--color-muted);
   font-size: 0.9rem;
 }
-.dashboard-product-form > label {
+.dashboard-product-form > label,
+.dashboard-form-section > label {
   display: grid;
   gap: var(--space-2);
   color: var(--color-muted);
@@ -4481,6 +4520,18 @@ h3 {
   color: var(--color-muted);
   font-size: 0.88rem;
   line-height: 1.4;
+}
+.dashboard-char-count {
+  justify-self: end;
+  color: var(--color-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.dashboard-char-count.is-limit {
+  color: var(--color-danger);
+}
+.dashboard-char-alert {
+  margin: 0;
 }
 .dashboard-reference-edit {
   display: grid;
@@ -7362,7 +7413,7 @@ body.dashboard-nav-locked .dashboard-menu-button {
 @media (max-width: 479px) {
   .product-grid {
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-4);
+    column-gap: var(--space-4);
   }
   .hero-catalog .hero-copy > h1 {
     font-size: clamp(2rem, 11vw, 2.65rem);
