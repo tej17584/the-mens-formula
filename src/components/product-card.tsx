@@ -39,26 +39,24 @@ export function ProductCard({
         <h3>
           <Link href={`/catalogo/${product.slug}`}>{product.name}</Link>
         </h3>
-        {!product.is_available ? (
-          <Badge variant="secondary">{translate("catalog.unavailable")}</Badge>
-        ) : null}
         {product.is_available ? (
-          <>
-            <div className="card-price">
-              <span>{translate("catalog.unitPrice")}</span>
-              <strong>{formatPrice(product.consumer_price)}</strong>
-            </div>
-            <div className="product-volume-row">
-              {hasVolumePrices ? (
-                <Badge className="product-volume-badge" variant="outline">
-                  {translate("catalog.volumePrices")}
-                </Badge>
-              ) : null}
-            </div>
-          </>
+          <div className="card-price">
+            <span>{translate("catalog.unitPrice")}</span>
+            <strong>{formatPrice(product.consumer_price)}</strong>
+          </div>
         ) : (
-          <p className="card-price-muted">{translate("catalog.priceOnRequest")}</p>
+          <div className="card-price card-price-unavailable" role="status">
+            <span>{translate("catalog.unavailable")}</span>
+            <strong>{translate("catalog.priceOnRequest")}</strong>
+          </div>
         )}
+        <div className="product-volume-row">
+          {product.is_available && hasVolumePrices ? (
+            <Badge className="product-volume-badge" variant="outline">
+              {translate("catalog.volumePrices")}
+            </Badge>
+          ) : null}
+        </div>
         <Button
           className="text-link product-view"
           nativeButton={false}

@@ -25,4 +25,29 @@ test.describe("storefront catalog filters", () => {
     await page.getByRole("button", { name: /limpiar filtros/i }).click();
     await expect(page).toHaveURL(/\/catalogo$/);
   });
+
+  test("lists category and brand filters alphabetically", async ({ page }) => {
+    await page.goto("/catalogo");
+    const categoryNames = (
+      await page
+        .getByRole("combobox", { name: /categoría/i })
+        .locator("option")
+        .allTextContents()
+    ).slice(1);
+    const brandNames = (
+      await page
+        .getByRole("combobox", { name: /marca/i })
+        .locator("option")
+        .allTextContents()
+    ).slice(1);
+    const byName = (values: string[]) =>
+      [...values].sort((first, second) =>
+        first.localeCompare(second, "es", {
+          numeric: true,
+          sensitivity: "base",
+        }),
+      );
+    expect(categoryNames).toEqual(byName(categoryNames));
+    expect(brandNames).toEqual(byName(brandNames));
+  });
 });

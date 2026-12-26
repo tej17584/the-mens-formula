@@ -438,7 +438,9 @@ h3 {
   letter-spacing: -0.1em;
 }
 .product-copy {
-  display: grid;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   gap: var(--space-2);
   padding: var(--space-4);
 }
@@ -449,6 +451,7 @@ h3 {
   line-height: 1.35;
 }
 .product-copy h3 {
+  min-height: 2.24em;
   font-size: 1.25rem;
   letter-spacing: -0.03em;
   line-height: 1.12;
@@ -457,8 +460,9 @@ h3 {
   color: var(--color-brand-deep);
   font-size: 1.1rem;
 }
-.product-copy .text-link {
-  margin-top: var(--space-2);
+.product-copy .text-link,
+.product-copy .product-view {
+  margin-top: auto;
   font-size: 0.98rem;
 }
 
@@ -1154,6 +1158,7 @@ h3 {
 .card-price {
   display: grid;
   gap: var(--space-1);
+  min-height: 2.8em;
   margin-top: var(--space-1);
 }
 .card-price span {
@@ -1164,6 +1169,25 @@ h3 {
 .card-price strong {
   color: var(--color-brand-deep);
   font-size: 1.1rem;
+}
+.card-price-unavailable span,
+.card-price-unavailable strong,
+.product-copy .card-price-unavailable strong {
+  color: var(--color-danger);
+}
+.product-unavailable-badge {
+  font-weight: 750;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.product-unavailable-alert {
+  border-color: color-mix(in oklch, var(--color-danger), transparent 35%);
+  background: color-mix(in oklch, var(--color-danger), transparent 90%);
+}
+.price-on-request {
+  color: var(--color-danger);
+  font-size: 1.1rem;
+  font-weight: 750;
 }
 .volume-badge {
   width: fit-content;
