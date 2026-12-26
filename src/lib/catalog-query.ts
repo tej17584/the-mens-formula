@@ -84,9 +84,10 @@ export function sortRelatedProducts<
     ...(product.extraCategories ?? []).map((item) => item.id),
   ]);
   const sharedCount = (candidate: T) =>
-    [candidate.category.id, ...(candidate.extraCategories ?? []).map((item) => item.id)].filter(
-      (id) => targetIds.has(id),
-    ).length;
+    [
+      candidate.category.id,
+      ...(candidate.extraCategories ?? []).map((item) => item.id),
+    ].filter((id) => targetIds.has(id)).length;
 
   return products
     .filter((candidate) => candidate.id !== product.id)
@@ -98,6 +99,19 @@ export function sortRelatedProducts<
         first.name.localeCompare(second.name, "es"),
     )
     .slice(0, limit);
+}
+
+export function compareLocalizedNames(first: string, second: string) {
+  return first.localeCompare(second, "es", {
+    numeric: true,
+    sensitivity: "base",
+  });
+}
+
+export function sortByLocalizedName<T extends { name: string }>(items: T[]) {
+  return [...items].sort((first, second) =>
+    compareLocalizedNames(first.name, second.name),
+  );
 }
 
 export function sortCatalogProducts<
@@ -117,9 +131,13 @@ export function sortCatalogProducts<
         (first.consumer_price ?? Number.NEGATIVE_INFINITY),
     );
   } else if (sort === "name-desc") {
-    sorted.sort((first, second) => second.name.localeCompare(first.name, "es"));
+    sorted.sort((first, second) =>
+      compareLocalizedNames(second.name, first.name),
+    );
   } else {
-    sorted.sort((first, second) => first.name.localeCompare(second.name, "es"));
+    sorted.sort((first, second) =>
+      compareLocalizedNames(first.name, second.name),
+    );
   }
   return sorted;
 }

@@ -82,10 +82,18 @@ export default async function ProductPage({ params }: Props) {
             <ProductCategoryMeta className="eyebrow" product={product} />
             <h1>{product.name}</h1>
             {!product.is_available ? (
-              <Badge variant="secondary">{translate("catalog.unavailable")}</Badge>
+              <Badge
+                className="product-unavailable-badge"
+                variant="destructive"
+              >
+                {translate("catalog.unavailable")}
+              </Badge>
             ) : null}
             {!product.is_available ? (
-              <Alert>
+              <Alert
+                className="product-unavailable-alert"
+                variant="destructive"
+              >
                 <AlertTitle>{translate("catalog.unavailable")}</AlertTitle>
                 <AlertDescription>
                   {translate("catalog.unavailableNotice")}
@@ -109,15 +117,19 @@ export default async function ProductPage({ params }: Props) {
                 ))}
               </div>
             ) : (
-              <p className="price-on-request">{translate("catalog.priceOnRequest")}</p>
+              <p className="price-on-request">
+                {translate("catalog.priceOnRequest")}
+              </p>
             )}
             {product.detail_points.length ? (
               <div className="detail-points">
                 <h2>{translate("product.details")}</h2>
                 <ul>
-                  {product.detail_points.slice(0, MAX_DETAIL_POINTS).map((point) => (
-                    <li key={point}>{point}</li>
-                  ))}
+                  {product.detail_points
+                    .slice(0, MAX_DETAIL_POINTS)
+                    .map((point) => (
+                      <li key={point}>{point}</li>
+                    ))}
                 </ul>
               </div>
             ) : null}

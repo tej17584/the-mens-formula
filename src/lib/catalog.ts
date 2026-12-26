@@ -3,13 +3,17 @@ import { cache } from "react";
 import {
   applyCatalogQuery,
   paginateCatalog,
+  sortByLocalizedName,
   sortCatalogProducts,
   sortRelatedProducts,
   type CatalogQuery,
   normalizeCatalogSlug,
 } from "@/lib/catalog-query";
 import { escapePostgrestSearchTerm } from "@/lib/postgrest-search";
-import { uniqueProductIds, productSearchOrFilter } from "@/lib/category-product-ids";
+import {
+  uniqueProductIds,
+  productSearchOrFilter,
+} from "@/lib/category-product-ids";
 import { MAX_EXTRA_CATEGORIES } from "@/lib/product-categories";
 import { DEFAULT_SOCIAL_URLS } from "@/lib/site-links";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
@@ -52,10 +56,8 @@ export type SiteSettings = {
 
 const extraCategorySelect =
   "product_categories(is_primary,category:categories(id,name,slug))";
-const catalogSelect =
-  `id,name,slug,description,short_description,detail_points,consumer_price,price_3_plus,price_6_plus,box_price,main_image_url,is_available,category:categories!products_category_id_fkey(id,name,slug),brand:brands(id,name,slug),images:product_images(id,image_url,alt_text,sort_order),${extraCategorySelect}`;
-const catalogCardSelect =
-  `id,name,slug,consumer_price,price_3_plus,price_6_plus,box_price,main_image_url,is_available,category:categories!products_category_id_fkey(id,name,slug),brand:brands(id,name,slug),${extraCategorySelect}`;
+const catalogSelect = `id,name,slug,description,short_description,detail_points,consumer_price,price_3_plus,price_6_plus,box_price,main_image_url,is_available,category:categories!products_category_id_fkey(id,name,slug),brand:brands(id,name,slug),images:product_images(id,image_url,alt_text,sort_order),${extraCategorySelect}`;
+const catalogCardSelect = `id,name,slug,consumer_price,price_3_plus,price_6_plus,box_price,main_image_url,is_available,category:categories!products_category_id_fkey(id,name,slug),brand:brands(id,name,slug),${extraCategorySelect}`;
 
 function categoryName(slug: string) {
   return slug
@@ -295,16 +297,16 @@ export async function getCatalogPage(query: CatalogQuery) {
 export async function getCatalogFilters() {
   if (!isSupabaseConfigured()) {
     return {
-      categories: [
+      categories: sortByLocalizedName([
         ...new Map(
           preview.map((product) => [product.category.slug, product.category]),
         ).values(),
-      ],
-      brands: [
+      ]),
+      brands: sortByLocalizedName([
         ...new Map(
           preview.map((product) => [product.brand.slug, product.brand]),
         ).values(),
-      ],
+      ]),
     };
   }
   try {
@@ -314,7 +316,7 @@ export async function getCatalogFilters() {
         .from("categories")
         .select("name,slug")
         .eq("is_active", true)
-        .order("sort_order"),
+        .order("name"),
       supabase
         .from("brands")
         .select("name,slug")
@@ -328,8 +330,10 @@ export async function getCatalogFilters() {
       sentryErrorReport(brands.error, "CATALOG_QUERY - BRANDS");
     }
     return {
-      categories: categories.error ? [] : (categories.data ?? []),
-      brands: brands.error ? [] : (brands.data ?? []),
+      categories: sortByLocalizedName(
+        categories.error ? [] : (categories.data ?? []),
+      ),
+      brands: sortByLocalizedName(brands.error ? [] : (brands.data ?? [])),
     };
   } catch (error) {
     sentryErrorReport(error, "CATALOG_QUERY - FILTERS");

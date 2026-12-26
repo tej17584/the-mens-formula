@@ -3,6 +3,7 @@ import {
   applyCatalogQuery,
   catalogSearchParam,
   paginateCatalog,
+  sortByLocalizedName,
   sortCatalogProducts,
   sortRelatedProducts,
 } from "@/lib/catalog-query";
@@ -62,11 +63,7 @@ describe("applyCatalogQuery", () => {
       applyCatalogQuery(products, {
         category: "productos-para-cabello",
       }).map((item) => item.name),
-    ).toEqual([
-      "Agiva 01 Orange",
-      "Pomade",
-      "Cross Category Wax",
-    ]);
+    ).toEqual(["Agiva 01 Orange", "Pomade", "Cross Category Wax"]);
   });
 
   it("matches search text against extra category slugs", () => {
@@ -109,6 +106,24 @@ describe("sortRelatedProducts", () => {
   });
 });
 
+describe("sortByLocalizedName", () => {
+  it("sorts category and brand names alphabetically in Spanish", () => {
+    expect(
+      sortByLocalizedName([
+        { name: "Tela de araña" },
+        { name: "After shave" },
+        { name: "Productos para cabello" },
+        { name: "4x4" },
+      ]).map((item) => item.name),
+    ).toEqual([
+      "4x4",
+      "After shave",
+      "Productos para cabello",
+      "Tela de araña",
+    ]);
+  });
+});
+
 describe("sortCatalogProducts", () => {
   it("sorts by price ascending", () => {
     expect(
@@ -117,6 +132,15 @@ describe("sortCatalogProducts", () => {
       "Cross Category Wax",
       "Agiva 01 Orange",
       "After Shave MIDNIGHT",
+      "Pomade",
+    ]);
+  });
+
+  it("defaults to alphabetical name order", () => {
+    expect(sortCatalogProducts(products).map((item) => item.name)).toEqual([
+      "After Shave MIDNIGHT",
+      "Agiva 01 Orange",
+      "Cross Category Wax",
       "Pomade",
     ]);
   });
